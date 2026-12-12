@@ -153,7 +153,7 @@ MCP と CLI を同じプロジェクトへ統合するかは**未定**です。�
 | 2026-12-13 | Windows 10 (x86_64-pc-windows-msvc), Rust 1.100.1 + Android 端末（adb） | Windows 実機での `phoned.exe` / `calli.exe` | MSVC ビルドツール導入後にビルド成功。既定の `tcp:127.0.0.1:9765` 経由で `status` / `devices` / `dial` / `hangup` が実機で動作 |
 | 2026-12-13 | Windows 10 (x86_64-pc-windows-msvc), Rust 1.100.1 | Windows 実機での `cargo test --workspace` | プラットフォーム依存の不具合を 2 件発見し修正: audio のトークン生成が `/dev/urandom` 前提だった点、`fake_adb` が POSIX の Python スクリプトを実行しようとしていた点（Windows では ignored） |
 | 2026-12-13 | Windows 10 (x86_64-pc-windows-msvc), Rust 1.100.1 | mock バックエンド: 既定エンドポイント、`watch`、`dtmf`、`--json`、`CALLI_SOCKET` / `--socket`、ループバック限定、Ctrl-C 再起動 | `status` / `calls` / `devices` / `dial` / `dtmf` / `hangup` / `watch` が動作。`--socket` が `CALLI_SOCKET` より優先。待ち受けは `127.0.0.1:9765` のみ。Ctrl-C で正常終了し同じポートを再使用できる。停止中のデーモンには終了コード 3、`--json` は `{"ok": false, "error": {"code": "connect_failed", ...}}` を返す。`calli serve` と `phone` エイリアスも `phoned` と同じバックエンドを返す |
-| 2026-12-13 | Windows 10 (x86_64-pc-windows-msvc), Rust 1.100.1 | 同じエンドポイントへの二重起動 | `another phoned is already running on tcp:127.0.0.1:9765 (backend: mock)`。他プログラムがポートを使用中のケースは再確認が必要 |
+| 2026-12-13 | Windows 10 (x86_64-pc-windows-msvc), Rust 1.100.1 | 同じエンドポイントの bind 競合 | 2 つ目の `phoned` は `another phoned is already running on tcp:127.0.0.1:9765 (backend: mock)`、他プログラムがポートを保持している場合は `cannot bind tcp:127.0.0.1:9765: the address is already in use` を返し、両者を区別できる |
 
 
 **実機は Android (Android 10 端末) との HFP 接続と発信・切断まで確認済みです。着信・応答はまだ確認していません。**
