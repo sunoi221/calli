@@ -10,10 +10,10 @@
 ## 現在のフェーズ
 
 現在のフェーズは **2 (MVP)**。
-`phoned` + `phone` CLI + `MockBackend` + `backend-hfp`（制御のみ）まで実装済み。
+`phoned` + `calli` CLI + `MockBackend` + `backend-hfp`（制御のみ）まで実装済み。
 **HFP は Android 実機で発信・切断まで確認済み**（着信・応答は未検証）。
 ローカル音声の `Activate` を実装済み（実機ルーティングは未検証）。
-ネットワーク音声の MVP (`phone audio` + WebSocket + ブラウザ + `pw-cat`) を実装済み
+ネットワーク音声の MVP (`calli audio` + WebSocket + ブラウザ + `pw-cat`) を実装済み
 （疑似サービスでE2E確認、後に実通話でも確認）。
 HFP 以外のバックエンドとして `adb`（Android をアプリなしで操作）と `modem`
 （AT コマンド）を追加（どちらも制御のみ、偽 adb / 偽モデムで確認、実機未検証）。
@@ -22,7 +22,7 @@ iOS ネイティブのバックエンドは OS の API 制限により実装で�
 
 ## できていること
 
-- [x] Cargo workspace 構成 (`core`, `backend-hfp`, `backend-adb`, `backend-modem`, `audio`, `phoned`, `phone-cli`)
+- [x] Cargo workspace 構成 (`core`, `backend-hfp`, `backend-adb`, `backend-modem`, `audio`, `phoned`, `calli-cli`)
 - [x] 制御プロトコル v2 (NDJSON over Unix socket) と型定義
 - [x] `phoned` デーモン
   - [x] Unix ソケット待ち受け (ディレクトリ 0700 / ソケット 0600)
@@ -50,16 +50,16 @@ iOS ネイティブのバックエンドは OS の API 制限により実装で�
   - [x] シリアル (`stty` で設定) と `tcp:HOST:PORT`
   - [x] 偽モデム (`scripts/fake-modem.py`) とプロセス内偽モデムの自動テスト
 - [x] 共通部品: `CallTracker`（ID 採番・差分イベント）、`check_dial_number`（注入防止）、
-  `phoned::create_backend`（`phoned` と `phone serve` のバックエンド選択を共通化）
-- [x] DTMF 送信 `phone dtmf <digits>`（プロトコル v2 の `dtmf` コマンド）
+  `phoned::create_backend`（`phoned` と `calli serve` のバックエンド選択を共通化）
+- [x] DTMF 送信 `calli dtmf <digits>`（プロトコル v2 の `dtmf` コマンド）
   - [x] hfp: `VoiceCallManager.SendTones`（PipeWire 1.4.2 が公開していることを確認）
   - [x] modem: `AT+VTS=<tone>`、mock: active 時のみ成功、adb: `not_supported`
-- [x] `phone` CLI
+- [x] `calli` CLI
   - [x] `serve --backend mock|hfp|adb|modem` / `status` / `devices` / `calls` / `dial` / `answer` / `hangup` / `watch` / `audio`
   - [x] `--json` 出力
   - [x] 発信前の確認プロンプト (非対話時は `--yes` 必須)
 - [x] `calli-audio` (ネットワーク音声 MVP)
-  - [x] `phone audio` が `127.0.0.1:8765` で HTML + WebSocket を配信
+  - [x] `calli audio` が `127.0.0.1:8765` で HTML + WebSocket を配信
   - [x] 16 kHz mono s16le / 20ms フレームの双方向 PCM
   - [x] ブラウザ側 AudioWorklet（マイク取り込み・再生・簡易リサンプリング）
   - [x] `phoned` の `watch` で `active` の間だけブリッジ
@@ -79,9 +79,9 @@ iOS ネイティブのバックエンドは OS の API 制限により実装で�
 
 現在ある別プロジェクトの応用例:
 
-- `calli-mcp`: `phone --json` を MCP ツール（stdio）として公開する最小構成。
+- `calli-mcp`: `calli --json` を MCP ツール（stdio）として公開する最小構成。
   calli のクレートや制御プロトコルには依存せず、CLI だけを呼ぶ。
-- `calli-bridge`: `phone audio` の WebSocket を Telegram / Discord の通話へ中継する。
+- `calli-bridge`: `calli audio` の WebSocket を Telegram / Discord の通話へ中継する。
 
 MCP と CLI を同じプロジェクトへ統合するかは**未定**です。現時点では、本体は
 汎用 CLI のままにし、MCP はその応用例として切り離しておきます。
@@ -121,22 +121,22 @@ MCP と CLI を同じプロジェクトへ統合するかは**未定**です。�
 | 2026-12-10 | Linux (x86_64) | 偽 PipeWire Telephony（oFono 配列形式）で同じ操作 | OK (疑似サービス) |
 | 2026-12-10 | Debian 13 (x86_64) | PipeWire/WirePlumber 未インストール、Bluetooth アダプタのみ | `org.pipewire.Telephony` なし |
 | 2026-12-10 | Debian 13 (x86_64) | PipeWire 1.4.2 + WirePlumber 0.5.8、TTY セッション | `seat-monitoring` 無効化で Telephony サービスを確認。`GetModems` は空（未ペアリング） |
-| 2026-12-10 | Debian 13 (x86_64) | PipeWire 1.4.2 + Android 10 端末（HFP） | `phone devices` / `status` で `ag1` を検出。発信 (`dial` → `active` → `hangup` → `ended`) は OK。着信・応答は未テスト |
+| 2026-12-10 | Debian 13 (x86_64) | PipeWire 1.4.2 + Android 10 端末（HFP） | `calli devices` / `status` で `ag1` を検出。発信 (`dial` → `active` → `hangup` → `ended`) は OK。着信・応答は未テスト |
 | 2026-12-10 | Linux (x86_64) | 偽 PipeWire Telephony + `--audio` | `AudioGatewayTransport1.Activate` の呼び出しを確認（疑似サービス、実音声なし）。`invalid_state` の再試行も確認 |
 | 2026-12-10 | Debian 13 (x86_64) | Android 10 端末 + PipeWire 1.4.2、`--audio` | 通話開始直後の `invalid_state` の後に `Activate` 成功を確認。音声ルーティングは未確認 |
-| 2026-12-10 | Debian 13 (x86_64) | Android 10 端末、`phone audio` | 通話中に `bluez_input....0` / `bluez_output....1` を検出し `bridge started`。ブラウザからの送受話は未確認 |
+| 2026-12-10 | Debian 13 (x86_64) | Android 10 端末、`calli audio` | 通話中に `bluez_input....0` / `bluez_output....1` を検出し `bridge started`。ブラウザからの送受話は未確認 |
 | 2026-12-10 | Debian 13 (x86_64) | `pw-cat --raw --playback` | データ無しでも即座にストリームが作られリンクされることを確認（`--raw` 無しでは stdin 待ちでブロック） |
-| 2026-12-10 | Debian 13 + Android 10 端末、`phone audio` | 実通話 | ブラウザの声が相手に届くことを確認。音質は「トランシーバーのよう」との指摘（音割れ・折り返し雑音・フレーム欠落が原因） |
-| 2026-12-10 | Debian 13 + Android 10 端末、`phone audio` | 実通話 | 声は届くが「駅の構内のような騒音」と指摘。SCO ↔ ALSA の自動リンクによるハウリング/環境音の混入が原因と判断し、`phone audio` で自動切断するようにした |
+| 2026-12-10 | Debian 13 + Android 10 端末、`calli audio` | 実通話 | ブラウザの声が相手に届くことを確認。音質は「トランシーバーのよう」との指摘（音割れ・折り返し雑音・フレーム欠落が原因） |
+| 2026-12-10 | Debian 13 + Android 10 端末、`calli audio` | 実通話 | 声は届くが「駅の構内のような騒音」と指摘。SCO ↔ ALSA の自動リンクによるハウリング/環境音の混入が原因と判断し、`calli audio` で自動切断するようにした |
 | 2026-12-10 | Debian 13 + Android 10 端末 + Windows ブラウザ | 実通話 | `detached 4 local audio link(s)` の後、双方向とも明瞭に聞こえることを確認。ネットワーク音声 MVP の実機検証完了 |
 | 2026-12-10 | Linux (x86_64) | null sink + `parec` + WebSocket トーン | 660 Hz が sink にフルレベルで順序どおり届くことを確認（`playback fed 192 client frames / 4.0s`） |
 | 2026-12-10 | Linux (x86_64) | AudioWorklet のオフライン検証 (Node) | 48k/44.1k/16k の入力から 50 フレーム/秒、1 kHz を維持、12 kHz は 1.2% まで減衰、ゲイン 4 倍でも int16 飽和しないことを確認 |
-| 2026-12-10 | Linux (x86_64) | mock + `scripts/fake-audio` (偽 `pw-dump` / `pw-cat`) + WebSocket クライアント | `phone audio` が 640 バイト (20ms) の PCM を双方向に転送。HTML と WebSocket upgrade も確認（実音声なし） |
+| 2026-12-10 | Linux (x86_64) | mock + `scripts/fake-audio` (偽 `pw-dump` / `pw-cat`) + WebSocket クライアント | `calli audio` が 640 バイト (20ms) の PCM を双方向に転送。HTML と WebSocket upgrade も確認（実音声なし） |
 | 2026-12-10 | Linux (x86_64) | 別プロジェクト `calli-mcp` + mock daemon | MCP stdio で `calli_status` / `calli_dial` / `calli_hangup` が動作。mock の通話が `dialing` → `active` → `ended` になることを確認（実機なし） |
-| 2026-12-11 | Linux (x86_64) | `phone serve --backend adb` + 偽 adb | `devices` / `dial` → `dialing` → `active` / `hangup` / 着信 `ring` → `answer` / `watch` が動作。`117;reboot` は拒否（実機なし） |
-| 2026-12-11 | Linux (x86_64) | `phone serve --backend modem` + `scripts/fake-modem.py` (TCP) | `devices` / 発信 / 切断 / 着信 → 応答 / 相手切断 (`NO CARRIER`) → `ended` が動作（実機なし） |
-| 2026-12-11 | Debian 13 + Android 10 端末（Windows に USB、`ssh -R 15037:127.0.0.1:5037` で adb を転送） | `phone serve --backend adb` 実機 | `devices` で Android 10 端末 を検出。`dumpsys` の形式が想定どおり（テストに追加）。`dial` で発信、`ringing` → `active` → `ended` を検出。切断は「おそらく OK」。手で発信した通話が `incoming` と出る不具合を修正。着信は未テスト |
-| 2026-12-11 | Linux (x86_64) | `phone dtmf` を mock / 偽モデム / 偽 adb / 偽 PipeWire Telephony で | mock・modem (`AT+VTS` 1/2/#)・hfp (`SendTones 5#`) で送信を確認、adb は `not_supported`、不正文字と未応答時はエラー（実機なし） |
+| 2026-12-11 | Linux (x86_64) | `calli serve --backend adb` + 偽 adb | `devices` / `dial` → `dialing` → `active` / `hangup` / 着信 `ring` → `answer` / `watch` が動作。`117;reboot` は拒否（実機なし） |
+| 2026-12-11 | Linux (x86_64) | `calli serve --backend modem` + `scripts/fake-modem.py` (TCP) | `devices` / 発信 / 切断 / 着信 → 応答 / 相手切断 (`NO CARRIER`) → `ended` が動作（実機なし） |
+| 2026-12-11 | Debian 13 + Android 10 端末（Windows に USB、`ssh -R 15037:127.0.0.1:5037` で adb を転送） | `calli serve --backend adb` 実機 | `devices` で Android 10 端末 を検出。`dumpsys` の形式が想定どおり（テストに追加）。`dial` で発信、`ringing` → `active` → `ended` を検出。切断は「おそらく OK」。手で発信した通話が `incoming` と出る不具合を修正。着信は未テスト |
+| 2026-12-11 | Linux (x86_64) | `calli dtmf` を mock / 偽モデム / 偽 adb / 偽 PipeWire Telephony で | mock・modem (`AT+VTS` 1/2/#)・hfp (`SendTones 5#`) で送信を確認、adb は `not_supported`、不正文字と未応答時はエラー（実機なし） |
 
 **実機は Android (Android 10 端末) との HFP 接続と発信・切断まで確認済みです。着信・応答はまだ確認していません。**
 着信を確認したら `docs/ja/hfp-verification.md` の記録表も更新してください。
@@ -145,17 +145,17 @@ MCP と CLI を同じプロジェクトへ統合するかは**未定**です。�
 
 1. ~~Debian 13 に PipeWire/WirePlumber を入れて `org.pipewire.Telephony` を出す~~（済み。TTY では `seat-monitoring` の無効化が必要）
 2. ~~スマートフォンをペアリングし、`GetModems` に Audio Gateway が出ることを確認する~~（済み）
-3. ~~ネットワーク音声 MVP (`phone audio` + WebSocket + `pw-cat`) を実装する~~（済み。疑似環境でE2E確認）
-4. ~~実機で `phoned --backend hfp --audio` + `phone audio` を起動し、
+3. ~~ネットワーク音声 MVP (`calli audio` + WebSocket + `pw-cat`) を実装する~~（済み。疑似環境でE2E確認）
+4. ~~実機で `phoned --backend hfp --audio` + `calli audio` を起動し、
    Windows ブラウザ（SSH トンネル）から送受話を確認する~~（済み。双方向・明瞭）
 5. `docs/ja/incoming-calls.md` の手順で実機の着信・応答・音声を確認する（2台目の番号が必要）
 6. 実機で見つかった差異を `backend-hfp` / `audio` に反映する
 7. 必要ならポーリングを D-Bus シグナル購読へ置き換える
 8. 音声の Opus 化、ペアリング、複数クライアント、WebRTC を検討する
-9. 実機 HFP で `phone dtmf` を確認する（自動音声の窓口などに発信して番号を押す。
+9. 実機 HFP で `calli dtmf` を確認する（自動音声の窓口などに発信して番号を押す。
    release ビルドの `phoned` を作り直して再起動が必要）
-10. adb バックエンドの残り: 相手が応答した通話を `phone hangup` で切る確認と、
-   着信・`phone answer` の確認（2 台目の番号が必要）
+10. adb バックエンドの残り: 相手が応答した通話を `calli hangup` で切る確認と、
+   着信・`calli answer` の確認（2 台目の番号が必要）
 11. 別プロジェクト `calli-mcp` のフィードバックを見て、MCP のイベント通知・音声・
    本体への取り込み要否を検討する（統合は未定）
 
@@ -163,9 +163,9 @@ MCP と CLI を同じプロジェクトへ統合するかは**未定**です。�
 
 - 同時通話は 1 本（方針）。
 - 既定は制御のみ。`--audio` で HFP 音声の `Activate` まで実装したが、実機の音声ルーティングは検証中。
-- `phone audio` は `phoned --backend hfp --audio` が有効にした SCO ノードに依存する。
+- `calli audio` は `phoned --backend hfp --audio` が有効にした SCO ノードに依存する。
   通話が `active` になるまで音声は流れない。
-- `phone audio` は 1 クライアントのみ、認証は起動ごとのトークンのみ、PCM 非圧縮（片方向 約 256 kbit/s）。
+- `calli audio` は 1 クライアントのみ、認証は起動ごとのトークンのみ、PCM 非圧縮（片方向 約 256 kbit/s）。
   `127.0.0.1` バインド + SSH トンネル前提。
 - ネットワーク音声の実通話（Windows ブラウザからの送受話）はまだ検証していない。
 - HFP の保留 (`held`) は `active` として表示する。

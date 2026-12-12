@@ -2,7 +2,7 @@
 
 # calli 制御プロトコル v2
 
-`phoned` とクライアント (`phone` CLI など) の間の制御プレーン仕様です。
+`phoned` とクライアント (`calli` CLI など) の間の制御プレーン仕様です。
 
 - トランスポート: Unix ドメインソケット
 - フレーミング: 改行区切り JSON (NDJSON)。1 行 = 1 JSON オブジェクト
@@ -59,7 +59,7 @@
 失敗:
 
 ```json
-{"id":2,"ok":false,"error":{"code":"busy","message":"another call is already in progress","hint":"hang up the current call first: `phone hangup`"}}
+{"id":2,"ok":false,"error":{"code":"busy","message":"another call is already in progress","hint":"hang up the current call first: `calli hangup`"}}
 ```
 
 主なエラーコード:

@@ -261,7 +261,7 @@ impl CallBackend for ModemBackend {
         if self.refresh().await?.is_some() {
             return Err(
                 BackendError::new("busy", "another call is already in progress")
-                    .with_hint("hang up the current call first: `phone hangup`"),
+                    .with_hint("hang up the current call first: `calli hangup`"),
             );
         }
 
@@ -295,7 +295,7 @@ impl CallBackend for ModemBackend {
             }
             None => {
                 return Err(BackendError::new("no_call", "there is no ringing call")
-                    .with_hint("wait for `phone watch` to show a ringing call"))
+                    .with_hint("wait for `calli watch` to show a ringing call"))
             }
         }
         self.at("ATA").await?;
@@ -316,7 +316,7 @@ impl CallBackend for ModemBackend {
     async fn hangup(&self) -> Result<CallInfo, BackendError> {
         let Some(call) = self.refresh().await? else {
             return Err(BackendError::new("no_call", "there is no active call")
-                .with_hint("place a call with `phone dial <number>`"));
+                .with_hint("place a call with `calli dial <number>`"));
         };
         if self.at("AT+CHUP").await.is_err() {
             self.at("ATH").await?;
@@ -349,7 +349,7 @@ impl CallBackend for ModemBackend {
 
 fn closed_error() -> BackendError {
     BackendError::new("modem_closed", "the connection to the modem was closed")
-        .with_hint("check the cable / modem server and restart `phone serve`")
+        .with_hint("check the cable / modem server and restart `calli serve`")
 }
 
 /// Set the serial line to raw mode at `baud` with `stty` (no extra crates).

@@ -14,7 +14,7 @@ use crate::server::State;
 
 /// Keep a `watch` connection to `phoned` and publish whether a call is active.
 ///
-/// The loop reconnects forever: `phone audio` is expected to outlive daemon
+/// The loop reconnects forever: `calli audio` is expected to outlive daemon
 /// restarts and calls.
 pub async fn watch_calls(socket: PathBuf, active: watch::Sender<bool>, state: Arc<State>) {
     let mut warned = false;

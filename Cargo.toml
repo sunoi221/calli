@@ -6,7 +6,7 @@ members = [
     "crates/backend-modem",
     "crates/audio",
     "crates/phoned",
-    "crates/phone-cli",
+    "crates/calli-cli",
 ]
 resolver = "2"
 

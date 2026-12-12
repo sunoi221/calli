@@ -1,6 +1,6 @@
 //! Network call audio for calli.
 //!
-//! `phone audio` starts a small HTTP/WebSocket server on localhost. A browser
+//! `calli audio` starts a small HTTP/WebSocket server on localhost. A browser
 //! on another machine (for example Windows over an SSH tunnel) captures the
 //! microphone and plays the remote side of a call as raw 16 kHz mono PCM.
 //!

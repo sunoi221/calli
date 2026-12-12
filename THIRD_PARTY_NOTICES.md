@@ -10,7 +10,7 @@ licensed and compatible with Apache-2.0.
 | `async-trait` | MIT OR Apache-2.0 | `CallBackend` trait |
 | `axum` | MIT | Local HTTP/WebSocket audio server |
 | `bytes` | MIT | Binary WebSocket payloads (transitive via axum) |
-| `clap` | MIT OR Apache-2.0 | `phone` / `phoned` command line |
+| `clap` | MIT OR Apache-2.0 | `calli` / `phoned` command line |
 | `futures-util` | MIT OR Apache-2.0 | WebSocket test client (dev dependency) |
 | `serde` | MIT OR Apache-2.0 | Protocol serialization |
 | `serde_json` | MIT OR Apache-2.0 | NDJSON protocol and `pw-dump` parsing |

@@ -57,7 +57,7 @@
   <p id="status" class="status">disconnected</p>
   <p class="hint">
     Start <code>phoned --backend hfp --audio</code> and
-    <code>phone audio</code> on the Linux host, then place or answer a call.
+    <code>calli audio</code> on the Linux host, then place or answer a call.
     From Windows, open this page through an SSH tunnel.
     A headset is recommended when using speakers, to avoid howling.
   </p>
@@ -275,7 +275,7 @@ async function start() {
     setStatus('connecting...');
     const token = new URLSearchParams(location.hash.slice(1)).get('token');
     if (!token) {
-      throw new Error('no token in the URL. Open the URL printed by phone audio (with #token=...).');
+      throw new Error('no token in the URL. Open the URL printed by calli audio (with #token=...).');
     }
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     ws = new WebSocket(proto + '//' + location.host + '/ws?token=' + encodeURIComponent(token));
@@ -298,7 +298,7 @@ async function start() {
 
     await new Promise((resolve, reject) => {
       ws.onopen = resolve;
-      ws.onerror = () => reject(new Error('cannot connect to the WebSocket (is phone audio running, and is the URL token current?)'));
+      ws.onerror = () => reject(new Error('cannot connect to the WebSocket (is calli audio running, and is the URL token current?)'));
     });
 
     try {

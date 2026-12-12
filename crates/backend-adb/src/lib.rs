@@ -232,7 +232,7 @@ impl CallBackend for AdbBackend {
         if self.refresh().await?.is_some() {
             return Err(
                 BackendError::new("busy", "another call is already in progress")
-                    .with_hint("hang up the current call first: `phone hangup`"),
+                    .with_hint("hang up the current call first: `calli hangup`"),
             );
         }
 
@@ -288,7 +288,7 @@ impl CallBackend for AdbBackend {
             }
             None => {
                 return Err(BackendError::new("no_call", "there is no ringing call")
-                    .with_hint("wait for `phone watch` to show a ringing call"))
+                    .with_hint("wait for `calli watch` to show a ringing call"))
             }
         }
 
@@ -311,7 +311,7 @@ impl CallBackend for AdbBackend {
     async fn hangup(&self) -> Result<CallInfo, BackendError> {
         let Some(call) = self.refresh().await? else {
             return Err(BackendError::new("no_call", "there is no active call")
-                .with_hint("place a call with `phone dial <number>`"));
+                .with_hint("place a call with `calli dial <number>`"));
         };
 
         self.keyevent("KEYCODE_ENDCALL").await?;

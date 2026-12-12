@@ -9,8 +9,8 @@
 ## 1. スコープ
 
 - スマートフォンへの着信を `calli` で検知する
-- `phone answer` で応答する
-- `phone hangup` で拒否する / 通話を切る
+- `calli answer` で応答する
+- `calli hangup` で拒否する / 通話を切る
 - 応答後に HFP 音声を PC（ブラウザ）へ引き込み、そのまま通話する
 - 自動応答・複数同時着信（キャッチホン）・転送は対象外
 
@@ -20,11 +20,11 @@
 |---|---|
 | 着信検知（`GetCalls` の `incoming` → `Ringing`） | 実装済み（偽サービスで確認） |
 | `Direction::Incoming` の判定 | 実装済み（状態名から推定） |
-| `phone watch` への `call_updated` イベント | 実装済み |
-| `phone answer`（`VoiceCall.Answer`） | 実装済み（偽サービスで確認） |
-| `phone hangup` で ringing を拒否 | 実装済み（`Hangup` を呼ぶ。実機未確認） |
+| `calli watch` への `call_updated` イベント | 実装済み |
+| `calli answer`（`VoiceCall.Answer`） | 実装済み（偽サービスで確認） |
+| `calli hangup` で ringing を拒否 | 実装済み（`Hangup` を呼ぶ。実機未確認） |
 | 応答後の HFP 音声 `Activate` | 実装済み（発信で実機確認済み） |
-| `phone audio` の自動ブリッジ開始 | 実装済み（発信で実機確認済み） |
+| `calli audio` の自動ブリッジ開始 | 実装済み（発信で実機確認済み） |
 | **実機での着信・応答** | **未検証** |
 
 偽サービスでの確認方法:
@@ -34,9 +34,9 @@ CALLI_FAKE_INCOMING_SECONDS=5 dbus-run-session -- bash -c '
   python3 scripts/fake-telephony.py &
   ./target/debug/phoned --backend hfp &
   sleep 6
-  ./target/debug/phone status
-  ./target/debug/phone answer
-  ./target/debug/phone hangup
+  ./target/debug/calli status
+  ./target/debug/calli answer
+  ./target/debug/calli hangup
 '
 ```
 
@@ -56,7 +56,7 @@ phoned: 500ms ごとの Refresh で GetCalls
   ▼
 イベント call_updated を watch 購読者へ
   ▼
-phone answer → VoiceCall.Answer
+calli answer → VoiceCall.Answer
   ▼
 state "active" → CallState::Active
   ▼
@@ -64,7 +64,7 @@ phoned --audio: AudioGatewayTransport1.Activate（invalid_state は再試行）
   ▼
 PipeWire に bluez_input / bluez_output が出現
   ▼
-phone audio: ノードを検出して pw-cat を起動（bridge started）
+calli audio: ノードを検出して pw-cat を起動（bridge started）
   ▼
 ブラウザ: "in call with +81... (audio active)"
 ```
@@ -85,7 +85,7 @@ phone audio: ノードを検出して pw-cat を起動（bridge started）
 
 ### 4.1 自動応答はしない
 
-着信は必ず `phone answer` で応答する。`calli` は汎用 CLI/API なので、
+着信は必ず `calli answer` で応答する。`calli` は汎用 CLI/API なので、
 勝手に通話を成立させるのは危険（なりすまし・誤応答）。自動応答が欲しい
 ユースケースは `adapters/` 側で `watch` → `answer` を組む。
 
@@ -98,7 +98,7 @@ phone audio: ノードを検出して pw-cat を起動（bridge started）
 ### 4.3 拒否は `hangup` を使う
 
 `VoiceCall.Hangup` は ringing 中の call にも有効で、電話側の着信を止める。
-CLI を増やさず `phone hangup` で「拒否」も「切断」も表現する。
+CLI を増やさず `calli hangup` で「拒否」も「切断」も表現する。
 将来、意図を明示したい場合に備えて `reject` をエイリアスとして足す余地を残す
 （同じ `Hangup` を呼ぶだけ）。
 
@@ -114,7 +114,7 @@ CLI を増やさず `phone hangup` で「拒否」も「切断」も表現する
 問わず** SCO を `Activate` する。つまり電話機側で応答しても PC に音声が来る。
 これは「PC の前で電話に出る」用途では便利だが、電話を耳に当てて出た場合は
 音声が PC に移る。将来 `--audio=auto|manual` を追加し、`manual` では
-`phone answer` / `phone dial` 経由のときだけ Activate する。
+`calli answer` / `calli dial` 経由のときだけ Activate する。
 
 ### 4.6 着信音・通知はコアの外
 
@@ -131,7 +131,7 @@ CLI を増やさず `phone hangup` で「拒否」も「切断」も表現する
 
 必須ではない。実機テストを止めないために、余裕があれば。
 
-- [ ] `phone reject` を `hangup` のエイリアスとして追加（意図が読みやすい）
+- [ ] `calli reject` を `hangup` のエイリアスとして追加（意図が読みやすい）
 - [ ] `--audio=auto|manual` の追加（4.5）
 - [ ] `phoned` のログに着信を 1 行出す（現在は音声側だけ）
       `hfp: incoming call from +81...`
@@ -142,8 +142,8 @@ CLI を増やさず `phone hangup` で「拒否」も「切断」も表現する
 
 ### 6.0 前提
 
-- Android と HFP で接続済み（`phone devices` に `ag1` が出る）
-- `phoned` と `phone audio` を起動済み
+- Android と HFP で接続済み（`calli devices` に `ag1` が出る）
+- `phoned` と `calli audio` を起動済み
 - Windows ブラウザで `http://127.0.0.1:8765/` を開き「接続」済み
 
 ```sh
@@ -151,10 +151,10 @@ CLI を増やさず `phone hangup` で「拒否」も「切断」も表現する
 ./target/release/phoned --backend hfp --audio
 
 # ターミナル 2
-./target/release/phone audio
+./target/release/calli audio
 
 # ターミナル 3（イベント監視）
-./target/release/phone watch
+./target/release/calli watch
 ```
 
 ### 6.1 着信の検知
@@ -164,10 +164,10 @@ CLI を増やさず `phone hangup` で「拒否」も「切断」も表現する
 期待:
 
 ```text
-# phone watch
+# calli watch
 {"seq":1,"event":"call_updated","data":{"id":"...","number":"+81...","direction":"incoming","state":"ringing",...}}
 
-# phone status
+# calli status
 ag1/call1 ringing +81... (incoming)
 ```
 
@@ -180,8 +180,8 @@ ag1/call1 ringing +81... (incoming)
 ### 6.2 応答と音声
 
 ```sh
-./target/release/phone answer
-./target/release/phone status   # active になる
+./target/release/calli answer
+./target/release/calli status   # active になる
 ```
 
 期待ログ:
@@ -190,7 +190,7 @@ ag1/call1 ringing +81... (incoming)
 # phoned
 hfp: activated HFP call audio        （または "already active"）
 
-# phone audio
+# calli audio
 audio: call state=active number=+81...
 audio: recording from bluez_input...
 audio: playing to     bluez_output...
@@ -204,7 +204,7 @@ audio: detached N local audio link(s); ...
 ### 6.3 切断
 
 ```sh
-./target/release/phone hangup
+./target/release/calli hangup
 ```
 
 期待: `call_ended` イベント、`bridge stopped`、ブラウザが
@@ -215,7 +215,7 @@ audio: detached N local audio link(s); ...
 着信させ、応答せずに:
 
 ```sh
-./target/release/phone hangup
+./target/release/calli hangup
 ```
 
 期待: スマートフォンの着信が止まり、相手側は通話にならない。
@@ -223,10 +223,10 @@ audio: detached N local audio link(s); ...
 
 ### 6.5 電話機側で応答した場合
 
-着信させ、スマートフォンの画面で応答する（`phone answer` は使わない）。
+着信させ、スマートフォンの画面で応答する（`calli answer` は使わない）。
 
 期待: `phoned` が `active` を検出し、`--audio` により音声が PC に移る。
-`phone audio` が `bridge started` になる。
+`calli audio` が `bridge started` になる。
 
 注意: 音声が PC に移るため、スマートフォンを耳に当てていると聞こえない。
 これは 4.5 の既知の挙動。`--audio` なしで起動している場合は電話側のまま。
@@ -236,7 +236,7 @@ audio: detached N local audio link(s); ...
 着信を放置して相手が切る、または応答せずに相手が切る。
 
 期待: `call_updated` の後 `call_ended`（または `ended`）が出て、
-`phone calls` が空になる。
+`calli calls` が空になる。
 
 ### 6.7 記録すること
 
@@ -259,7 +259,7 @@ busctl --user call org.pipewire.Telephony /org/pipewire/Telephony/ag1 \
 ```
 
 - ここに call が出ない → 電話側 or PipeWire の問題（HFP 接続を確認）
-- 出るのに calli が見ない → `phone watch` と `phone status` を比較
+- 出るのに calli が見ない → `calli watch` と `calli status` を比較
 
 ### `answer` が `no_incoming_call`
 
@@ -272,7 +272,7 @@ busctl --user call org.pipewire.Telephony /org/pipewire/Telephony/ag1 \
 - `phoned` に `hfp: activated HFP call audio` が出ているか
 - `invalid_state` が続く場合、SCO がまだ用意できていない。
   数秒待っても続くなら `busctl --user get-property ... State` を確認
-- `phone audio` に `bridge started` が出ているか
+- `calli audio` に `bridge started` が出ているか
 - ノードが見つからない場合は `docs/ja/network-audio.md` の切り分けへ
 
 ### 相手に自分の声が届かない / 雑音

@@ -214,9 +214,9 @@ cargo build --release
 別ターミナルで:
 
 ```sh
-./target/release/phone status
-./target/release/phone devices
-./target/release/phone watch
+./target/release/calli status
+./target/release/calli devices
+./target/release/calli watch
 ```
 
 `devices` にスマートフォンが出ること、`status` で `backend: hfp` になることを確認します。
@@ -226,10 +226,10 @@ cargo build --release
 ### 発信
 
 ```sh
-./target/release/phone dial +819012345678 --yes
+./target/release/calli dial +819012345678 --yes
 ```
 
-`phone watch` 側で次のような遷移が見えるはずです:
+`calli watch` 側で次のような遷移が見えるはずです:
 
 ```
 dialing +819012345678 (outgoing)
@@ -244,22 +244,22 @@ active  +819012345678 (outgoing)
 ### 切断
 
 ```sh
-./target/release/phone hangup
+./target/release/calli hangup
 ```
 
-`call_ended` イベントが出て、`phone calls` が空になります。
+`call_ended` イベントが出て、`calli calls` が空になります。
 
 ### 着信・応答
 
-スマートフォンに着信させ、`phone watch` に `ringing` が出ることを確認します。
+スマートフォンに着信させ、`calli watch` に `ringing` が出ることを確認します。
 
 ```sh
-./target/release/phone status
-./target/release/phone answer
-./target/release/phone status
+./target/release/calli status
+./target/release/calli answer
+./target/release/calli status
 ```
 
-`answer` 後は `active` になります。確認後は `phone hangup` で切断します。
+`answer` 後は `active` になります。確認後は `calli hangup` で切断します。
 
 着信の設計・期待ログ・切り分け・検証項目は `docs/ja/incoming-calls.md` にまとめて
 あります。音声まで含めた通し確認はそちらの手順に従ってください。
@@ -277,7 +277,7 @@ PipeWire のノードとして開きます。
 §8 のトラブルシューティングを確認してください。
 
 音声を PC のスピーカー/マイクではなく、SSH トンネル経由の Windows ブラウザで
-聞き話す場合は `docs/ja/network-audio.md` を参照してください。`phone audio` は
+聞き話す場合は `docs/ja/network-audio.md` を参照してください。`calli audio` は
 SCO ノードを `pw-cat` で直接使うため、`pipewire-audio` なしでも試せます。
 
 ### 6.1 PipeWire に音声を寄せる
@@ -334,12 +334,12 @@ pw-link <出力ポート> <入力ポート>
 
 | 操作 | 期待 |
 |---|---|
-| `phone status` | `backend: hfp`、通話がなければ `call: none` |
-| `phone devices` | 接続中のスマートフォンが 1 件 |
-| `phone dial <num> --yes` | 実発信し、`dialing` → `active`（または `ringing`） |
+| `calli status` | `backend: hfp`、通話がなければ `call: none` |
+| `calli devices` | 接続中のスマートフォンが 1 件 |
+| `calli dial <num> --yes` | 実発信し、`dialing` → `active`（または `ringing`） |
 | 着信 | `watch` に `ringing`（incoming）が出る |
-| `phone answer` | `active` になる |
-| `phone hangup` | `ended` になり、`calls` が空になる |
+| `calli answer` | `active` になる |
+| `calli hangup` | `ended` になり、`calls` が空になる |
 
 ## 8. トラブルシューティング
 
@@ -349,7 +349,7 @@ pw-link <出力ポート> <入力ポート>
 | `pipewire: command not found` | PipeWire 未インストール。§0 の Debian 手順を実行 |
 | `no_device` | `GetModems` が空。スマホの「通話」プロファイル、Bluetooth 接続を確認 |
 | `dbus_error` / `invalid_state` | スマホ側の通話状態と競合している。スマホ画面を確認 |
-| `dial_timeout` | Dial は受け付けたが通話が見えない。スマホ画面と `phone status` を確認 |
+| `dial_timeout` | Dial は受け付けたが通話が見えない。スマホ画面と `calli status` を確認 |
 | 番号が `unknown` | ネットワークが発信者番号を返していない。仕様上の制限 |
 | 音声が PC から出ない | `--audio` を付けたか、`wpctl status` に Sinks/Sources があるか確認。§6 を参照 |
 | `failed to activate HFP call audio` | 通話が `active` か、PipeWire 1.4 以降か確認。`journalctl --user -u wireplumber -b` を見る |
@@ -375,11 +375,11 @@ dbus-run-session -- bash -c '
   python3 scripts/fake-telephony.py &
   ./target/debug/phoned --backend hfp &
   sleep 1
-  ./target/debug/phone status
-  ./target/debug/phone dial +819012345678 --yes
+  ./target/debug/calli status
+  ./target/debug/calli dial +819012345678 --yes
   sleep 1
-  ./target/debug/phone status
-  ./target/debug/phone hangup
+  ./target/debug/calli status
+  ./target/debug/calli hangup
 '
 ```
 
@@ -390,8 +390,8 @@ CALLI_FAKE_OFONO_COMPAT=1 dbus-run-session -- bash -c '
   python3 scripts/fake-telephony.py &
   ./target/debug/phoned --backend hfp &
   sleep 1
-  ./target/debug/phone devices
-  ./target/debug/phone dial +819012345678 --yes
+  ./target/debug/calli devices
+  ./target/debug/calli dial +819012345678 --yes
 '
 ```
 
@@ -402,9 +402,9 @@ CALLI_FAKE_INCOMING_SECONDS=5 dbus-run-session -- bash -c '
   python3 scripts/fake-telephony.py &
   ./target/debug/phoned --backend hfp &
   sleep 6
-  ./target/debug/phone status
-  ./target/debug/phone answer
-  ./target/debug/phone hangup
+  ./target/debug/calli status
+  ./target/debug/calli answer
+  ./target/debug/calli hangup
 '
 ```
 
@@ -417,9 +417,9 @@ dbus-run-session -- bash -c '
   python3 scripts/fake-telephony.py > fake.log 2>&1 &
   ./target/debug/phoned --backend hfp --audio > phoned.log 2>&1 &
   sleep 1
-  ./target/debug/phone dial +819012345678 --yes
+  ./target/debug/calli dial +819012345678 --yes
   sleep 3
-  ./target/debug/phone hangup
+  ./target/debug/calli hangup
   cat fake.log
 '
 ```
@@ -436,5 +436,5 @@ dbus-run-session -- bash -c '
 | 2026-12-10 | Linux (x86_64) | 偽 D-Bus サービス（oFono 配列形式） | なし | 制御フロー OK（実機未検証） |
 | 2026-12-10 | Debian 13 (x86_64) | 未インストール | 未ペアリング | `org.pipewire.Telephony` なしを確認 |
 | 2026-12-10 | Debian 13 (x86_64) | PipeWire 1.4.2 + WirePlumber 0.5.8（TTY、seat-monitoring 無効化） | 未ペアリング | Telephony サービスと空の `GetModems` を確認 |
-| 2026-12-10 | Debian 13 (x86_64) | PipeWire 1.4.2 + WirePlumber 0.5.8 | Android 10 端末 | `phone devices` / `status` で `ag1` を検出。発信 (`dial` → `active` → `hangup` → `ended`) は OK。`--audio` は `invalid_state` の後に Activate 成功。着信・応答・音声ルーティングは未テスト |
+| 2026-12-10 | Debian 13 (x86_64) | PipeWire 1.4.2 + WirePlumber 0.5.8 | Android 10 端末 | `calli devices` / `status` で `ag1` を検出。発信 (`dial` → `active` → `hangup` → `ended`) は OK。`--audio` は `invalid_state` の後に Activate 成功。着信・応答・音声ルーティングは未テスト |
 | 2026-12-10 | Linux (x86_64) | 偽 PipeWire Telephony + `--audio` | なし | `AudioGatewayTransport1.Activate` の呼び出しを確認（実音声なし） |

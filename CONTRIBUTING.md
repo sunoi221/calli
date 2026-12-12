@@ -63,7 +63,7 @@ Run the daemon with the mock backend while developing:
 
 ```sh
 cargo run -p phoned
-cargo run -p calli-phone-cli -- status
+cargo run -p calli-cli -- status
 ```
 
 Fake services let you work without hardware:
