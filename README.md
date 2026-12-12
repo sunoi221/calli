@@ -105,6 +105,10 @@ calli hangup
 calli calls --json
 ```
 
+With `--json` the output is always one JSON object, including failures:
+`{"ok": false, "error": {"code": "connect_failed", ...}}` with exit code 3
+when the daemon is not running.
+
 Using the binaries directly:
 
 ```sh

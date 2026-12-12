@@ -102,6 +102,10 @@ calli hangup
 calli calls --json
 ```
 
+`--json` の出力は常に 1 つの JSON オブジェクトです。デーモンが起動していない
+場合も `{"ok": false, "error": {"code": "connect_failed", ...}}` を出力し、
+終了コードは 3 になります。
+
 バイナリを直接使う場合:
 
 ```sh

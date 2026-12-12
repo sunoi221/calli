@@ -91,6 +91,16 @@ Main error codes:
 | `not_supported` | The backend does not support this operation (v2, e.g. adb DTMF) |
 | `internal` | Internal server error |
 
+Errors detected by the CLI itself (before or after talking to the daemon) use
+the same `{"ok": false, "error": { ... }}` envelope, so `--json` always prints
+one JSON object:
+
+| code | Meaning |
+|---|---|
+| `connect_failed` | `phoned` is not reachable (exit code 3) |
+| `invalid_endpoint` | `--socket` / `CALLI_SOCKET` is not a valid endpoint |
+| `client_error` | Other client-side failure (broken reply, missing confirmation) |
+
 ## Data types
 
 ### CallInfo

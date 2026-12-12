@@ -20,15 +20,25 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 const EXIT_ERROR: u8 = 1;
 const EXIT_CONNECT: u8 = 3;
 
-/// Failure with a process exit code.
+/// Failure with a process exit code and an error code for `--json`.
+///
+/// Codes mirror the daemon's `ErrorInfo` so a script sees the same shape
+/// whether the failure happened on the client or in `phoned`.
 struct CliError {
+    code: String,
     message: String,
     exit_code: u8,
 }
 
 impl CliError {
+    /// Client-side failure (bad arguments, broken connection, unparsable reply).
     fn new(message: impl Into<String>) -> Self {
+        Self::with_code("client_error", message)
+    }
+
+    fn with_code(code: impl Into<String>, message: impl Into<String>) -> Self {
         Self {
+            code: code.into(),
             message: message.into(),
             exit_code: EXIT_ERROR,
         }
@@ -36,8 +46,19 @@ impl CliError {
 
     fn connect(message: impl Into<String>) -> Self {
         Self {
+            code: "connect_failed".to_string(),
             message: message.into(),
             exit_code: EXIT_CONNECT,
+        }
+    }
+
+    /// Print the failure: JSON on stdout for `--json`, text on stderr otherwise.
+    fn report(&self, json: bool) {
+        if json {
+            let error = calli_core::ErrorInfo::new(self.code.clone(), self.message.clone());
+            println!("{}", serde_json::json!({ "ok": false, "error": error }));
+        } else {
+            eprintln!("{}", self.message);
         }
     }
 }
@@ -144,10 +165,11 @@ enum Cmd {
 #[tokio::main]
 async fn main() -> ExitCode {
     let cli = Cli::parse();
+    let json = cli.json;
     let endpoint = match resolve_endpoint(cli.socket.as_deref()) {
         Ok(endpoint) => endpoint,
         Err(error) => {
-            eprintln!("{}", error.message);
+            error.report(json);
             return ExitCode::from(error.exit_code);
         }
     };
@@ -155,7 +177,7 @@ async fn main() -> ExitCode {
     match run(cli, endpoint).await {
         Ok(code) => code,
         Err(error) => {
-            eprintln!("{}", error.message);
+            error.report(json);
             ExitCode::from(error.exit_code)
         }
     }
@@ -163,10 +185,18 @@ async fn main() -> ExitCode {
 
 fn resolve_endpoint(value: Option<&str>) -> Result<Endpoint, CliError> {
     match value {
-        Some(value) => Endpoint::parse(value)
-            .map_err(|err| CliError::new(format!("invalid --socket endpoint `{value}`: {err}"))),
-        None => default_endpoint()
-            .map_err(|err| CliError::new(format!("cannot resolve the control endpoint: {err}"))),
+        Some(value) => Endpoint::parse(value).map_err(|err| {
+            CliError::with_code(
+                "invalid_endpoint",
+                format!("invalid --socket endpoint `{value}`: {err}"),
+            )
+        }),
+        None => default_endpoint().map_err(|err| {
+            CliError::with_code(
+                "invalid_endpoint",
+                format!("cannot resolve the control endpoint: {err}"),
+            )
+        }),
     }
 }
 
@@ -328,10 +358,8 @@ async fn watch(endpoint: &Endpoint, json: bool) -> Result<ExitCode, CliError> {
                 let error = response
                     .error
                     .unwrap_or_else(|| calli_core::ErrorInfo::new("unknown", "no error details"));
-                return Err(CliError::new(format!(
-                    "error[{}]: {}",
-                    error.code, error.message
-                )));
+                let message = format!("error[{}]: {}", error.code, error.message);
+                return Err(CliError::with_code(error.code, message));
             }
         }
         None => return Err(CliError::new("daemon closed the connection")),

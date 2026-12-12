@@ -87,6 +87,16 @@
 | `not_supported` | このバックエンドはその操作に対応していない (v2。例: adb の DTMF) |
 | `internal` | サーバー内部エラー |
 
+デーモンと通信する前後で CLI 自身が検出したエラーも、同じ
+`{"ok": false, "error": { ... }}` の形で出力します。そのため `--json` は
+常に 1 つの JSON オブジェクトを出力します:
+
+| code | 意味 |
+|---|---|
+| `connect_failed` | `phoned` に接続できない（終了コード 3） |
+| `invalid_endpoint` | `--socket` / `CALLI_SOCKET` が不正なエンドポイント |
+| `client_error` | その他のクライアント側の失敗（応答の破損、確認なしの発信など） |
+
 ## データ型
 
 ### CallInfo
