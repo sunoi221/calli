@@ -1,0 +1,16 @@
+[package]
+name = "calli-backend-adb"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+license.workspace = true
+description = "Android call backend for calli that drives the phone over adb (no app needed)"
+
+[lib]
+name = "calli_backend_adb"
+path = "src/lib.rs"
+
+[dependencies]
+async-trait.workspace = true
+calli-core.workspace = true
+tokio.workspace = true

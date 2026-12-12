@@ -1,0 +1,16 @@
+[package]
+name = "calli-backend-modem"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+license.workspace = true
+description = "Cellular modem call backend for calli (3GPP AT commands over serial or TCP)"
+
+[lib]
+name = "calli_backend_modem"
+path = "src/lib.rs"
+
+[dependencies]
+async-trait.workspace = true
+calli-core.workspace = true
+tokio = { workspace = true, features = ["fs"] }

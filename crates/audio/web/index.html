@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>calli audio</title>
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: #101418;
+    color: #e7edf3;
+  }
+  main {
+    width: min(34rem, calc(100vw - 2rem));
+    padding: 1.5rem;
+    border: 1px solid #2a3540;
+    border-radius: 1rem;
+    background: #161d24;
+  }
+  h1 { margin: 0 0 0.25rem; font-size: 1.4rem; }
+  .status {
+    margin: 0.75rem 0;
+    padding: 0.75rem 1rem;
+    border-radius: 0.6rem;
+    background: #0f1419;
+    border: 1px solid #2a3540;
+    font-weight: 600;
+  }
+  .status[data-kind="error"] { border-color: #a33; color: #ff9a9a; }
+  .hint { color: #9fb0c0; font-size: 0.9rem; line-height: 1.5; }
+  .controls { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+  button {
+    padding: 0.55rem 1rem;
+    border-radius: 0.55rem;
+    border: 1px solid #3b4b5c;
+    background: #22303d;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button:not(:disabled):hover { background: #2b3d4e; }
+  label { font-size: 0.9rem; color: #c8d5e0; }
+  input[type="range"] { width: 8rem; vertical-align: middle; }
+  code { background: #0f1419; padding: 0.1rem 0.3rem; border-radius: 0.25rem; }
+  .meta { margin-top: 1rem; color: #7f92a4; font-size: 0.8rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>calli audio</h1>
+  <p id="status" class="status">disconnected</p>
+  <p class="hint">
+    Start <code>phoned --backend hfp --audio</code> and
+    <code>phone audio</code> on the Linux host, then place or answer a call.
+    From Windows, open this page through an SSH tunnel.
+    A headset is recommended when using speakers, to avoid howling.
+  </p>
+  <div class="controls">
+    <button id="connect">connect</button>
+    <button id="disconnect" disabled>disconnect</button>
+    <label><input type="checkbox" id="mute" disabled> mute</label>
+    <label>volume <input type="range" id="volume" min="0" max="1.5" step="0.05" value="1"></label>
+  </div>
+  <div class="controls">
+    <label>mic gain <input type="range" id="micgain" min="0.2" max="4" step="0.1" value="1" disabled></label>
+  </div>
+  <p class="meta" id="meta"></p>
+  <p class="meta" id="mic"></p>
+</main>
+<script>
+const CAPTURE_WORKLET = `
+class CaptureProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.out = new Int16Array(320);
+    this.n = 0;
+    this.acc = 0;
+    this.gain = 1.0;
+    this.ratio = sampleRate / 16000;
+    // Low-pass before decimation, otherwise 48 kHz content above 8 kHz folds
+    // back into the voice band and sounds harsh. 15-tap windowed sinc at
+    // ~7 kHz; skipped when the context already runs at 16 kHz.
+    this.taps = [];
+    if (this.ratio > 1.05) {
+      const n = 15;
+      const fc = 7000 / sampleRate;
+      let sum = 0;
+      for (let i = 0; i < n; i++) {
+        const m = i - (n - 1) / 2;
+        const sinc = m === 0
+          ? 2 * fc
+          : Math.sin(2 * Math.PI * fc * m) / (Math.PI * m);
+        const window = 0.54 - 0.46 * Math.cos((2 * Math.PI * i) / (n - 1));
+        const tap = sinc * window;
+        this.taps.push(tap);
+        sum += tap;
+      }
+      for (let i = 0; i < n; i++) this.taps[i] /= sum;
+    }
+    this.hist = new Float32Array(this.taps.length || 1);
+    this.port.onmessage = (event) => {
+      if (typeof event.data === 'number') this.gain = event.data;
+    };
+  }
+  process(inputs) {
+    const input = inputs[0] && inputs[0][0];
+    if (!input || input.length === 0) return true;
+    for (let k = 0; k < input.length; k++) {
+      this.hist.copyWithin(0, 1);
+      this.hist[this.hist.length - 1] = input[k];
+      this.acc += 1;
+      while (this.acc >= this.ratio) {
+        this.acc -= this.ratio;
+        let v;
+        if (this.taps.length) {
+          v = 0;
+          for (let i = 0; i < this.taps.length; i++) v += this.taps[i] * this.hist[i];
+        } else {
+          v = this.hist[this.hist.length - 1];
+        }
+        v *= this.gain;
+        // Soft limiter: keep loud speech from hard-clipping in int16.
+        const a = Math.abs(v);
+        if (a > 0.8) v = Math.sign(v) * (0.8 + 0.2 * Math.tanh((a - 0.8) / 0.2));
+        if (v > 1) v = 1;
+        if (v < -1) v = -1;
+        this.out[this.n++] = Math.round(v * 32767);
+        if (this.n === 320) {
+          this.port.postMessage(this.out.buffer, [this.out.buffer]);
+          this.out = new Int16Array(320);
+          this.n = 0;
+        }
+      }
+    }
+    return true;
+  }
+}
+registerProcessor('calli-capture', CaptureProcessor);
+`;
+
+const PLAYBACK_WORKLET = `
+class PlaybackProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.cap = 16000 * 2;
+    this.ring = new Float32Array(this.cap);
+    this.r = 0;
+    this.w = 0;
+    this.n = 0;
+    this.frac = 0;
+    this.started = false;
+    // Wait for ~100 ms before playing so normal network jitter does not
+    // produce gaps.
+    this.prebuffer = 1600;
+    this.port.onmessage = (event) => {
+      const src = new Int16Array(event.data);
+      for (let i = 0; i < src.length; i++) {
+        if (this.n >= this.cap) {
+          this.r = (this.r + 1) % this.cap;
+          this.n--;
+        }
+        this.ring[this.w] = src[i] / 32768;
+        this.w = (this.w + 1) % this.cap;
+        this.n++;
+      }
+    };
+  }
+  process(_, outputs) {
+    const out = outputs[0][0];
+    const step = 16000 / sampleRate;
+    for (let i = 0; i < out.length; i++) {
+      if (!this.started) {
+        if (this.n >= this.prebuffer) {
+          this.started = true;
+        } else {
+          out[i] = 0;
+          continue;
+        }
+      }
+      if (this.n < 2) {
+        out[i] = 0;
+        this.frac = 0;
+        this.started = false;
+        continue;
+      }
+      const a = this.ring[this.r];
+      const b = this.ring[(this.r + 1) % this.cap];
+      out[i] = a + (b - a) * this.frac;
+      this.frac += step;
+      while (this.frac >= 1 && this.n > 1) {
+        this.frac -= 1;
+        this.r = (this.r + 1) % this.cap;
+        this.n--;
+      }
+    }
+    return true;
+  }
+}
+registerProcessor('calli-playback', PlaybackProcessor);
+`;
+
+const statusEl = document.getElementById('status');
+const metaEl = document.getElementById('meta');
+const micEl = document.getElementById('mic');
+const connectBtn = document.getElementById('connect');
+const disconnectBtn = document.getElementById('disconnect');
+const muteEl = document.getElementById('mute');
+const volumeEl = document.getElementById('volume');
+const micGainEl = document.getElementById('micgain');
+
+let ws = null;
+let ctx = null;
+let captureNode = null;
+let playbackNode = null;
+let micStream = null;
+let muted = false;
+let running = false;
+let lastStatus = null;
+let micFrames = 0;
+let micPeak = 0;
+let micTimer = null;
+let micSending = false;
+
+function setStatus(text, kind) {
+  statusEl.textContent = text;
+  if (kind) {
+    statusEl.dataset.kind = kind;
+  } else {
+    delete statusEl.dataset.kind;
+  }
+}
+
+function cleanup() {
+  running = false;
+  lastStatus = null;
+  if (micTimer) {
+    clearInterval(micTimer);
+    micTimer = null;
+  }
+  micFrames = 0;
+  micPeak = 0;
+  micSending = false;
+  if (micEl) micEl.textContent = '';
+  if (micStream) {
+    for (const track of micStream.getTracks()) track.stop();
+    micStream = null;
+  }
+  if (ws) {
+    ws.onclose = null;
+    ws.close();
+    ws = null;
+  }
+  if (ctx) {
+    ctx.close().catch(() => {});
+    ctx = null;
+  }
+  captureNode = null;
+  playbackNode = null;
+  connectBtn.disabled = false;
+  disconnectBtn.disabled = true;
+  muteEl.disabled = true;
+  micGainEl.disabled = true;
+}
+
+async function start() {
+  if (running) return;
+  connectBtn.disabled = true;
+  try {
+    setStatus('connecting...');
+    const token = new URLSearchParams(location.hash.slice(1)).get('token');
+    if (!token) {
+      throw new Error('no token in the URL. Open the URL printed by phone audio (with #token=...).');
+    }
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    ws = new WebSocket(proto + '//' + location.host + '/ws?token=' + encodeURIComponent(token));
+    ws.binaryType = 'arraybuffer';
+    ws.onmessage = (event) => {
+      if (typeof event.data === 'string') {
+        lastStatus = event.data;
+        setStatus(lastStatus);
+        return;
+      }
+      if (playbackNode) {
+        playbackNode.port.postMessage(event.data, [event.data]);
+      }
+    };
+    ws.onclose = (event) => {
+      if (!running) return;
+      cleanup();
+      setStatus('disconnected (' + event.code + ')', 'error');
+    };
+
+    await new Promise((resolve, reject) => {
+      ws.onopen = resolve;
+      ws.onerror = () => reject(new Error('cannot connect to the WebSocket (is phone audio running, and is the URL token current?)'));
+    });
+
+    try {
+      ctx = new AudioContext({ sampleRate: 16000, latencyHint: 'interactive' });
+    } catch {
+      // Some browsers reject a forced sample rate. The worklets resample, so
+      // the native rate is fine too.
+      ctx = new AudioContext({ latencyHint: 'interactive' });
+    }
+    if (ctx.state === 'suspended') await ctx.resume();
+
+    const captureUrl = URL.createObjectURL(new Blob([CAPTURE_WORKLET], { type: 'application/javascript' }));
+    const playbackUrl = URL.createObjectURL(new Blob([PLAYBACK_WORKLET], { type: 'application/javascript' }));
+    await ctx.audioWorklet.addModule(captureUrl);
+    await ctx.audioWorklet.addModule(playbackUrl);
+    URL.revokeObjectURL(captureUrl);
+    URL.revokeObjectURL(playbackUrl);
+
+    micStream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        channelCount: 1,
+        echoCancellation: true,
+        noiseSuppression: false,
+        autoGainControl: false,
+      },
+    });
+
+    const source = ctx.createMediaStreamSource(micStream);
+    captureNode = new AudioWorkletNode(ctx, 'calli-capture');
+    captureNode.port.postMessage(Number(micGainEl.value));
+    micGainEl.oninput = () => {
+      if (captureNode) captureNode.port.postMessage(Number(micGainEl.value));
+    };
+    captureNode.port.onmessage = (event) => {
+      const samples = new Int16Array(event.data);
+      for (let i = 0; i < samples.length; i++) {
+        const v = Math.abs(samples[i]);
+        if (v > micPeak) micPeak = v;
+      }
+      if (!muted && ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(event.data);
+        micFrames++;
+        micSending = true;
+      } else {
+        micSending = false;
+      }
+    };
+    micTimer = setInterval(() => {
+      let text = 'mic: ';
+      if (muted) {
+        text += 'muted';
+      } else if (!micSending) {
+        text += 'not sending (WebSocket disconnected)';
+      } else {
+        const db = micPeak > 0 ? Math.round(20 * Math.log10(micPeak / 32768)) : -Infinity;
+        const clipping = micPeak >= 32000 ? ' ⚠️ clipping' : '';
+        text += 'sending ' + micFrames + ' frames/s / input level '
+          + (Number.isFinite(db) ? db + ' dBFS' : 'silent') + clipping;
+      }
+      micEl.textContent = text;
+      micFrames = 0;
+      micPeak = 0;
+    }, 1000);
+    const silent = ctx.createGain();
+    silent.gain.value = 0;
+    source.connect(captureNode).connect(silent).connect(ctx.destination);
+
+    playbackNode = new AudioWorkletNode(ctx, 'calli-playback', {
+      numberOfInputs: 0,
+      numberOfOutputs: 1,
+      outputChannelCount: [1],
+    });
+    const volume = ctx.createGain();
+    volume.gain.value = Number(volumeEl.value);
+    volumeEl.oninput = () => {
+      volume.gain.value = Number(volumeEl.value);
+    };
+    playbackNode.connect(volume).connect(ctx.destination);
+
+    running = true;
+    disconnectBtn.disabled = false;
+    muteEl.disabled = false;
+    micGainEl.disabled = false;
+    metaEl.textContent = 'sample rate: ' + ctx.sampleRate + ' Hz / 16 kHz mono PCM';
+    setStatus(lastStatus || 'connected');
+  } catch (error) {
+    cleanup();
+    setStatus('error: ' + (error.message || error), 'error');
+  }
+}
+
+function stop() {
+  cleanup();
+  setStatus('disconnected');
+}
+
+muteEl.onchange = () => {
+  muted = muteEl.checked;
+};
+connectBtn.onclick = start;
+disconnectBtn.onclick = stop;
+window.addEventListener('beforeunload', cleanup);
+</script>
+</body>
+</html>

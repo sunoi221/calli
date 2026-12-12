@@ -1,0 +1,18 @@
+[package]
+name = "calli-audio"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+license.workspace = true
+description = "Network call audio bridge for calli"
+
+[dependencies]
+anyhow.workspace = true
+axum.workspace = true
+calli-core.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+futures-util.workspace = true
+tokio-tungstenite.workspace = true

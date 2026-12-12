@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Fake `adb` for trying the calli `adb` backend without a phone.
+
+Usage:
+    CALLI_ADB=$PWD/scripts/fake-adb/adb phone serve --backend adb
+    scripts/fake-adb/adb ring 0312345678   # simulate an incoming call
+
+State is kept in $FAKE_ADB_STATE (default: $XDG_RUNTIME_DIR or /tmp).
+An outgoing call is "dialing" for 1.5 s and then becomes active.
+"""
+import json
+import os
+import sys
+import time
+
+STATE = os.environ.get(
+    "FAKE_ADB_STATE",
+    os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "calli-fake-adb.json"),
+)
+SERIAL = "FAKE0001"
+
+
+def load():
+    try:
+        with open(STATE) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {"call": None}
+
+
+def save(state):
+    with open(STATE, "w") as f:
+        json.dump(state, f)
+
+
+def registry(state):
+    call = state["call"]
+    call_state, foreground, number = 0, 0, ""
+    if call:
+        if call["state"] == "ringing":
+            call_state, number = 1, call["number"]
+        elif call["state"] == "dialing" and time.time() - call["since"] < 1.5:
+            call_state, foreground = 2, 3
+        else:
+            call_state, foreground = 2, 1
+    return (
+        "last known state:\n"
+        "  Phone Id=0\n"
+        f"    mCallState={call_state}\n"
+        f"    mPreciseCallState=Ringing call state: 0, Foreground call state: {foreground}, "
+        "Background call state: 0, Disconnect cause: -1, Precise disconnect cause: -1\n"
+        f"    mCallIncomingNumber={number}\n"
+    )
+
+
+def main(argv):
+    if argv[:1] == ["-s"]:
+        if argv[1] != SERIAL:
+            sys.stderr.write(f"adb: device '{argv[1]}' not found\n")
+            return 1
+        argv = argv[2:]
+    state = load()
+
+    if argv == ["get-state"]:
+        print("device")
+    elif argv == ["devices", "-l"]:
+        print("List of devices attached")
+        print(f"{SERIAL}               device product:fake model:Fake_Phone device:fake transport_id:1\n")
+    elif argv == ["ring"] or argv[:1] == ["ring"]:
+        number = argv[1] if len(argv) > 1 else "0312345678"
+        state["call"] = {"state": "ringing", "number": number, "since": time.time()}
+        save(state)
+    elif argv[:1] == ["shell"]:
+        cmd = argv[1:]
+        if cmd == ["dumpsys", "telephony.registry"]:
+            sys.stdout.write(registry(state))
+        elif cmd[:2] == ["am", "start"] and "android.intent.action.CALL" in cmd:
+            uri = cmd[cmd.index("-d") + 1]
+            state["call"] = {"state": "dialing", "number": uri[4:], "since": time.time()}
+            save(state)
+            print("Starting: Intent { act=android.intent.action.CALL dat=tel:xxx }")
+        elif cmd == ["input", "keyevent", "KEYCODE_ENDCALL"]:
+            state["call"] = None
+            save(state)
+        elif cmd == ["input", "keyevent", "KEYCODE_CALL"]:
+            if state["call"] and state["call"]["state"] == "ringing":
+                state["call"]["state"] = "active"
+                save(state)
+        else:
+            sys.stderr.write(f"fake adb: unsupported shell command {cmd}\n")
+            return 1
+    else:
+        sys.stderr.write(f"fake adb: unsupported command {argv}\n")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

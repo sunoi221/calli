@@ -1,0 +1,23 @@
+#!/bin/bash
+# Stand-in for the PipeWire `pw-dump` used by `phone audio`.
+# Prints the same node names/media classes as an HFP SCO stream.
+cat <<'JSON'
+[
+  {
+    "info": {
+      "props": {
+        "node.name": "bluez_input.AA_BB_CC_DD_EE_FF.headset-audio-gateway",
+        "media.class": "Stream/Input/Audio"
+      }
+    }
+  },
+  {
+    "info": {
+      "props": {
+        "node.name": "bluez_output.AA_BB_CC_DD_EE_FF.headset-audio-gateway",
+        "media.class": "Stream/Output/Audio"
+      }
+    }
+  }
+]
+JSON

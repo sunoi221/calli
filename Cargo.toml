@@ -1,0 +1,43 @@
+[workspace]
+members = [
+    "crates/core",
+    "crates/backend-hfp",
+    "crates/backend-adb",
+    "crates/backend-modem",
+    "crates/audio",
+    "crates/phoned",
+    "crates/phone-cli",
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+repository = "https://github.com/sunoi221/calli"
+license = "Apache-2.0"
+
+[workspace.dependencies]
+anyhow = "1"
+async-trait = "0.1"
+axum = { version = "0.8", features = ["ws"] }
+clap = { version = "4", features = ["derive", "env"] }
+futures-util = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = [
+    "rt-multi-thread",
+    "macros",
+    "net",
+    "io-util",
+    "process",
+    "sync",
+    "time",
+    "signal",
+] }
+tokio-tungstenite = "0.29"
+
+calli-core = { path = "crates/core" }
+calli-backend-hfp = { path = "crates/backend-hfp" }
+calli-backend-adb = { path = "crates/backend-adb" }
+calli-backend-modem = { path = "crates/backend-modem" }
+calli-audio = { path = "crates/audio" }

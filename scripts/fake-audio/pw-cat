@@ -1,0 +1,18 @@
+#!/bin/bash
+# Stand-in for `pw-cat` used by the fake-audio E2E check.
+#
+# Record mode emits silence at 16 kHz mono / 20 ms (640 bytes per frame).
+# Playback mode consumes stdin and, when CALLI_FAKE_PLAYBACK is set, stores the
+# received PCM there so the test can verify the microphone path.
+if [[ "$*" == *"--record"* ]]; then
+  while true; do
+    head -c 640 /dev/zero
+    sleep 0.02
+  done
+else
+  if [[ -n "${CALLI_FAKE_PLAYBACK:-}" ]]; then
+    cat > "$CALLI_FAKE_PLAYBACK"
+  else
+    cat > /dev/null
+  fi
+fi

@@ -1,0 +1,18 @@
+[package]
+name = "calli-backend-hfp"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+license.workspace = true
+description = "Bluetooth HFP call backend for calli (PipeWire Telephony / oFono)"
+
+[lib]
+name = "calli_backend_hfp"
+path = "src/lib.rs"
+
+[dependencies]
+async-trait.workspace = true
+calli-core.workspace = true
+serde.workspace = true
+tokio.workspace = true
+zbus = { version = "6", default-features = false, features = ["tokio"] }
