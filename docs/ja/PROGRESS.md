@@ -2,7 +2,7 @@
 
 # 進捗メモ
 
-最終更新: 2026-12-12
+最終更新: 2026-12-13
 
 複数エージェントで作業するため、現状と次の作業をここに記録します。
 作業を進めたらこのファイルを更新してください。
@@ -102,8 +102,8 @@ MCP と CLI を同じプロジェクトへ統合するかは**未定**です。�
 - [ ] `backend-adb` の実機での切断の確実な確認（相手が応答した通話を CLI から切る）
 - [ ] `backend-adb` の実機での着信検出・応答（2 台目の番号が必要）
 - [ ] `backend-modem` の実機確認と通話音声（USB Audio / PCM）
-- [ ] Windows 実機での `calli.exe` / `phoned.exe` の実行確認
-      （現状はクロスターゲットの型チェックと Linux 上の TCP 経路のみ）
+- [x] Windows 実機での `calli.exe` / `phoned.exe` の実行確認
+      （`adb` の制御を実機で確認。詳細は検証記録の表）
 - [ ] `backend-modem` の Windows シリアル `COM` ポート対応（TCP は可）
 - [ ] ループバック以外の TCP 制御エンドポイント向けの認証
 - [x] HFP 音声トランスポートの `Activate` (`--audio`) 実装
@@ -150,6 +150,8 @@ MCP と CLI を同じプロジェクトへ統合するかは**未定**です。�
 | 2026-12-11 | Linux (x86_64) | `calli dtmf` を mock / 偽モデム / 偽 adb / 偽 PipeWire Telephony で | mock・modem (`AT+VTS` 1/2/#)・hfp (`SendTones 5#`) で送信を確認、adb は `not_supported`、不正文字と未応答時はエラー（実機なし） |
 | 2026-12-12 | Linux (x86_64), Rust 1.100.1 | Windows ターゲット `x86_64-pc-windows-gnu` で `cargo check --workspace`、`cargo clippy --workspace --all-targets -- -D warnings` | OK（型チェックのみ。Windows 実機では未実行） |
 | 2026-12-12 | Linux (x86_64) | `phoned --socket tcp:127.0.0.1:19765` + TCP 経由の `calli`（mock バックエンド） | `status` / `dial` → `dialing` / `hangup` → `ended` が動作。二重起動プローブが稼働中バックエンドを表示（実機なし） |
+| 2026-12-13 | Windows (x86_64-pc-windows-msvc) + Android 端末（adb） | Windows 実機での `phoned.exe` / `calli.exe` | MSVC ビルドツール導入後にビルド成功。既定の `tcp:127.0.0.1:9765` 経由で `status` / `devices` / `dial` / `hangup` が実機で動作 |
+| 2026-12-13 | Windows (x86_64-pc-windows-msvc) | Windows 実機での `cargo test --workspace` | プラットフォーム依存の不具合を 2 件発見し修正: audio のトークン生成が `/dev/urandom` 前提だった点、`fake_adb` が POSIX の Python スクリプトを実行しようとしていた点（Windows では ignored）。TCP 経由の modem、着信、`dtmf`、`watch`、`CALLI_SOCKET`、二重起動は Windows で未確認 |
 
 **実機は Android (Android 10 端末) との HFP 接続と発信・切断まで確認済みです。着信・応答はまだ確認していません。**
 着信を確認したら `docs/ja/hfp-verification.md` の記録表も更新してください。
@@ -182,7 +184,8 @@ MCP と CLI を同じプロジェクトへ統合するかは**未定**です。�
   `127.0.0.1` バインド + SSH トンネル前提。
 - ネットワーク音声の実通話（Windows ブラウザからの送受話）はまだ検証していない。
 - Windows では制御コマンドは動くが、`hfp` と `calli audio` は使えない。
-  Windows のバイナリは実機で未実行。詳細は `docs/ja/windows.md`。
+  `adb` の制御は Windows 実機で確認済み。残りの確認項目は
+  `docs/ja/windows.md` を参照。
 - HFP の保留 (`held`) は `active` として表示する。
 - 複数のスマートフォンが接続されている場合、最初の Audio Gateway のみ使う。
 - HFP の状態更新は 500ms 間隔のポーリング。

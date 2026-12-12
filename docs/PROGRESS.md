@@ -2,7 +2,7 @@
 
 **English** | [日本語](ja/PROGRESS.md)
 
-Last updated: 2026-12-12
+Last updated: 2026-12-13
 
 Several agents work on this project in parallel, so the current state and the
 next tasks are recorded here. Update this file as work progresses.
@@ -108,8 +108,8 @@ now the core stays a general-purpose CLI and MCP stays separate.
 - [ ] `backend-adb` reliable hang-up on hardware (ending an answered call from the CLI)
 - [ ] `backend-adb` incoming detection and answering on hardware (needs a second number)
 - [ ] `backend-modem` hardware verification and call audio (USB Audio / PCM)
-- [ ] run the Windows binaries (`calli.exe` / `phoned.exe`) on a real Windows
-      machine; only the cross-target type-check and the Linux TCP path are verified
+- [x] run the Windows binaries (`calli.exe` / `phoned.exe`) on a real Windows
+      machine; `adb` control was verified there (see the verification table)
 - [ ] Windows serial `COM` ports for `backend-modem` (TCP works)
 - [ ] authentication for a non-loopback TCP control endpoint
 - [x] HFP audio transport `Activate` (`--audio`)
@@ -156,6 +156,8 @@ now the core stays a general-purpose CLI and MCP stays separate.
 | 2026-12-11 | Linux (x86_64) | `calli dtmf` with mock / fake modem / fake adb / fake PipeWire Telephony | mock, modem (`AT+VTS` 1/2/#) and hfp (`SendTones 5#`) sent tones; adb returned `not_supported`; invalid characters and inactive calls returned errors (no hardware) |
 | 2026-12-12 | Linux (x86_64), Rust 1.100.1 | Windows target `x86_64-pc-windows-gnu`: `cargo check --workspace`, `cargo clippy --workspace --all-targets -- -D warnings` | OK (type-check only, not run on Windows) |
 | 2026-12-12 | Linux (x86_64) | `phoned --socket tcp:127.0.0.1:19765` + `calli` over TCP with the mock backend | `status` / `dial` → `dialing` / `hangup` → `ended` worked; the duplicate-daemon probe reported the running backend (no hardware) |
+| 2026-12-13 | Windows (x86_64-pc-windows-msvc) + Android device over adb | `phoned.exe` / `calli.exe` on real Windows | build OK after installing the MSVC build tools. `status` / `devices` / `dial` / `hangup` over the default `tcp:127.0.0.1:9765` endpoint worked against a real phone |
+| 2026-12-13 | Windows (x86_64-pc-windows-msvc) | `cargo test --workspace` on real Windows | found two platform bugs, both fixed: audio token generation assumed `/dev/urandom`, and the `fake_adb` cases tried to execute a POSIX Python script (now ignored on Windows). The modems-over-TCP, incoming call, `dtmf`, `watch`, `CALLI_SOCKET`, and duplicate-daemon cases are still to be checked on Windows |
 
 **HFP connection, outgoing calls and hang-up have been verified on a real
 Android 10 device. Incoming calls and answering have not been verified yet.**
@@ -193,8 +195,8 @@ After verifying incoming calls, update the record table in
   binding to `127.0.0.1` plus an SSH tunnel
 - real-call network audio (send/receive from a Windows browser) is still
   unverified
-- on Windows the control commands work, but `hfp` and `calli audio` do not;
-  the Windows binaries have not been run on real hardware yet. See
+- on Windows the control commands work, but `hfp` and `calli audio` do not.
+  `adb` control is verified on real Windows; the remaining checks are listed in
   `docs/windows.md`
 - HFP "held" calls are shown as `active`
 - with several phones connected, only the first Audio Gateway is used

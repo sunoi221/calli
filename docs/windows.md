@@ -153,6 +153,14 @@ cargo build --release
 cargo test --workspace
 ```
 
+`cargo test` reports a few Windows-specific results, all expected:
+
+- The `fake_adb` cases are **ignored**: `scripts/fake-adb/adb` is a Python
+  script without an extension, which Windows cannot execute. Test the adb
+  backend against a real phone instead (`--backend adb`).
+- The audio server's token test asserts that token generation is unsupported
+  off Unix, because `calli audio` needs PipeWire.
+
 ### `error: linker link.exe not found`
 
 This means the MSVC build tools are missing, or the current terminal cannot see

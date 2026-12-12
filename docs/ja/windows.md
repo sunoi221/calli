@@ -150,6 +150,14 @@ cargo build --release
 cargo test --workspace
 ```
 
+`cargo test` で Windows 特有の結果がいくつか出ますが、すべて想定どおりです:
+
+- `fake_adb` のテストは **ignored** になります。`scripts/fake-adb/adb` は
+  拡張子なしの Python スクリプトで、Windows からは実行できないためです。
+  adb バックエンドは実機の端末で確認してください（`--backend adb`）。
+- audio サーバのトークン生成テストは、Unix 以外では「非対応」を返すことを
+  確認します。`calli audio` は PipeWire が必要なためです。
+
 ### `error: linker link.exe not found`
 
 MSVC ビルドツールがないか、現在のターミナルからまだ見えていません。上記の
