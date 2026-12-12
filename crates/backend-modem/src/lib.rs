@@ -76,33 +76,49 @@ impl ModemBackend {
             return Self::from_stream(stream, port).await;
         }
 
-        configure_serial(port, baud).await?;
-        let file = std::fs::OpenOptions::new()
-            .read(true)
-            .write(true)
-            .open(port)
-            .and_then(|file| Ok((file.try_clone()?, file)))
-            .map_err(|error| {
-                BackendError::new("modem_unavailable", format!("cannot open {port}: {error}"))
-                    .with_hint(
-                        "pass the modem's AT port with --modem-port; you may need to join the \
-                         `dialout` group",
-                    )
-            })?;
-        let (reader, writer) = file;
+        #[cfg(not(unix))]
+        {
+            let _ = baud;
+            Err(BackendError::new(
+                "modem_unavailable",
+                format!("serial modem ports are not supported on this platform: {port}"),
+            )
+            .with_hint(
+                "on Windows, expose the modem over TCP (for example with ser2net) \
+                 and use --modem-port tcp:HOST:PORT",
+            ))
+        }
 
-        // Reading a tty blocks, so it gets its own thread; writes stay async.
-        let (line_tx, line_rx) = mpsc::channel(64);
-        std::thread::spawn(move || {
-            use std::io::BufRead;
-            for line in std::io::BufReader::new(reader).lines() {
-                let Ok(line) = line else { break };
-                if line_tx.blocking_send(line).is_err() {
-                    break;
+        #[cfg(unix)]
+        {
+            configure_serial(port, baud).await?;
+            let file = std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .open(port)
+                .and_then(|file| Ok((file.try_clone()?, file)))
+                .map_err(|error| {
+                    BackendError::new("modem_unavailable", format!("cannot open {port}: {error}"))
+                        .with_hint(
+                            "pass the modem's AT port with --modem-port; you may need to join \
+                             the `dialout` group",
+                        )
+                })?;
+            let (reader, writer) = file;
+
+            // Reading a tty blocks, so it gets its own thread; writes stay async.
+            let (line_tx, line_rx) = mpsc::channel(64);
+            std::thread::spawn(move || {
+                use std::io::BufRead;
+                for line in std::io::BufReader::new(reader).lines() {
+                    let Ok(line) = line else { break };
+                    if line_tx.blocking_send(line).is_err() {
+                        break;
+                    }
                 }
-            }
-        });
-        Self::start(line_rx, tokio::fs::File::from_std(writer), port).await
+            });
+            Self::start(line_rx, tokio::fs::File::from_std(writer), port).await
+        }
     }
 
     /// Use an already-open byte stream that speaks AT commands.
@@ -353,6 +369,7 @@ fn closed_error() -> BackendError {
 }
 
 /// Set the serial line to raw mode at `baud` with `stty` (no extra crates).
+#[cfg(unix)]
 async fn configure_serial(port: &str, baud: u32) -> Result<(), BackendError> {
     let status = tokio::process::Command::new("stty")
         .args(["-F", port, &baud.to_string(), "raw", "-echo", "-hupcl"])
