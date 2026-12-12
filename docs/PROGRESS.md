@@ -10,11 +10,11 @@ next tasks are recorded here. Update this file as work progresses.
 ## Current phase
 
 Phase **2 (MVP)**.
-`phoned` + the `phone` CLI + `MockBackend` + `backend-hfp` (control only) are
+`phoned` + the `calli` CLI + `MockBackend` + `backend-hfp` (control only) are
 implemented. **HFP has been verified on a real Android device for outgoing
 calls and hang-up** (incoming calls and answering are unverified). Local audio
 `Activate` is implemented (real-device routing is unverified). The network audio
-MVP (`phone audio` + WebSocket + browser + `pw-cat`) is implemented (E2E-checked
+MVP (`calli audio` + WebSocket + browser + `pw-cat`) is implemented (E2E-checked
 with fake services, and later on a real call).
 Besides HFP, the `adb` backend (Android without an app) and the `modem` backend
 (AT commands) exist (both control only, checked with a fake adb / fake modem,
@@ -23,7 +23,7 @@ A native iOS backend is impossible due to OS API restrictions (HFP only).
 
 ## What works
 
-- [x] Cargo workspace layout (`core`, `backend-hfp`, `backend-adb`, `backend-modem`, `audio`, `phoned`, `phone-cli`)
+- [x] Cargo workspace layout (`core`, `backend-hfp`, `backend-adb`, `backend-modem`, `audio`, `phoned`, `calli-cli`)
 - [x] Control protocol v2 (NDJSON over Unix socket) and type definitions
 - [x] `phoned` daemon
   - [x] Unix socket listener (directory 0700 / socket 0600)
@@ -52,16 +52,16 @@ A native iOS backend is impossible due to OS API restrictions (HFP only).
   - [x] fake modem (`scripts/fake-modem.py`) and in-process fake-modem tests
 - [x] shared parts: `CallTracker` (ID allocation, diffing into events),
   `check_dial_number` (injection prevention), `phoned::create_backend`
-  (shared backend selection between `phoned` and `phone serve`)
-- [x] DTMF with `phone dtmf <digits>` (`dtmf` command in protocol v2)
+  (shared backend selection between `phoned` and `calli serve`)
+- [x] DTMF with `calli dtmf <digits>` (`dtmf` command in protocol v2)
   - [x] hfp: `VoiceCallManager.SendTones` (confirmed exposed by PipeWire 1.4.2)
   - [x] modem: `AT+VTS=<tone>`, mock: succeeds only while active, adb: `not_supported`
-- [x] `phone` CLI
+- [x] `calli` CLI
   - [x] `serve --backend mock|hfp|adb|modem` / `status` / `devices` / `calls` / `dial` / `answer` / `hangup` / `watch` / `audio`
   - [x] `--json` output
   - [x] confirmation prompt before dialing (`--yes` required when non-interactive)
 - [x] `calli-audio` (network audio MVP)
-  - [x] `phone audio` serves HTML + WebSocket on `127.0.0.1:8765`
+  - [x] `calli audio` serves HTML + WebSocket on `127.0.0.1:8765`
   - [x] two-way 16 kHz mono s16le / 20 ms PCM
   - [x] browser AudioWorklet (microphone capture, playback, simple resampling)
   - [x] `phoned`'s `watch` drives the bridge only while `active`
@@ -82,10 +82,10 @@ projects or examples under `adapters/`.
 
 Existing separate example projects:
 
-- `calli-mcp`: a minimal server that exposes `phone --json` as MCP tools over
+- `calli-mcp`: a minimal server that exposes `calli --json` as MCP tools over
   stdio. It does not depend on calli's crates or control protocol; it only
   invokes the CLI.
-- `calli-bridge`: bridges `phone audio`'s WebSocket into Telegram / Discord
+- `calli-bridge`: bridges `calli audio`'s WebSocket into Telegram / Discord
   voice calls.
 
 Whether MCP and the CLI will be merged into one project is **undecided**. For
@@ -126,22 +126,22 @@ now the core stays a general-purpose CLI and MCP stays separate.
 | 2026-12-10 | Linux (x86_64) | fake PipeWire Telephony (oFono array shape), same operations | OK (fake service) |
 | 2026-12-10 | Debian 13 (x86_64) | PipeWire/WirePlumber not installed, Bluetooth adapter only | no `org.pipewire.Telephony` |
 | 2026-12-10 | Debian 13 (x86_64) | PipeWire 1.4.2 + WirePlumber 0.5.8, TTY session | Telephony service visible after disabling `seat-monitoring`. `GetModems` empty (not paired) |
-| 2026-12-10 | Debian 13 (x86_64) | PipeWire 1.4.2 + Android 10 device (HFP) | `phone devices` / `status` detect `ag1`. Dial (`dial` → `active` → `hangup` → `ended`) OK. Incoming calls and answering untested |
+| 2026-12-10 | Debian 13 (x86_64) | PipeWire 1.4.2 + Android 10 device (HFP) | `calli devices` / `status` detect `ag1`. Dial (`dial` → `active` → `hangup` → `ended`) OK. Incoming calls and answering untested |
 | 2026-12-10 | Linux (x86_64) | fake PipeWire Telephony + `--audio` | confirmed `AudioGatewayTransport1.Activate` is called (fake service, no real audio). Also confirmed `invalid_state` retry |
 | 2026-12-10 | Debian 13 (x86_64) | Android 10 device + PipeWire 1.4.2, `--audio` | `Activate` succeeded after the initial `invalid_state`. Audio routing unverified |
-| 2026-12-10 | Debian 13 (x86_64) | Android 10 device, `phone audio` | detected `bluez_input....0` / `bluez_output....1` during a call and logged `bridge started`. Browser send/receive unverified |
+| 2026-12-10 | Debian 13 (x86_64) | Android 10 device, `calli audio` | detected `bluez_input....0` / `bluez_output....1` during a call and logged `bridge started`. Browser send/receive unverified |
 | 2026-12-10 | Debian 13 (x86_64) | `pw-cat --raw --playback` | confirmed the stream is created and linked immediately even without data (without `--raw` it blocks waiting on stdin) |
-| 2026-12-10 | Debian 13 + Android 10 device, `phone audio` | real call | browser voice reached the other party. Quality was described as "like a walkie-talkie" (clipping, aliasing noise, dropped frames) |
-| 2026-12-10 | Debian 13 + Android 10 device, `phone audio` | real call | voice arrived but was described as "noise like standing in a station". Diagnosed as howling/room noise from automatic SCO ↔ ALSA links; `phone audio` now detaches them |
+| 2026-12-10 | Debian 13 + Android 10 device, `calli audio` | real call | browser voice reached the other party. Quality was described as "like a walkie-talkie" (clipping, aliasing noise, dropped frames) |
+| 2026-12-10 | Debian 13 + Android 10 device, `calli audio` | real call | voice arrived but was described as "noise like standing in a station". Diagnosed as howling/room noise from automatic SCO ↔ ALSA links; `calli audio` now detaches them |
 | 2026-12-10 | Debian 13 + Android 10 device + Windows browser | real call | after `detached 4 local audio link(s)`, both directions were clear. Network audio MVP verified on hardware |
 | 2026-12-10 | Linux (x86_64) | null sink + `parec` + WebSocket tone | 660 Hz reached the sink at full level and in order (`playback fed 192 client frames / 4.0s`) |
 | 2026-12-10 | Linux (x86_64) | AudioWorklet offline check (Node) | from 48k/44.1k/16k input, produced 50 frames/s, preserved 1 kHz, attenuated 12 kHz to 1.2%, and did not saturate int16 at 4x gain |
-| 2026-12-10 | Linux (x86_64) | mock + `scripts/fake-audio` (fake `pw-dump` / `pw-cat`) + WebSocket client | `phone audio` forwarded 640-byte (20 ms) PCM both ways. HTML and WebSocket upgrade OK (no real audio) |
+| 2026-12-10 | Linux (x86_64) | mock + `scripts/fake-audio` (fake `pw-dump` / `pw-cat`) + WebSocket client | `calli audio` forwarded 640-byte (20 ms) PCM both ways. HTML and WebSocket upgrade OK (no real audio) |
 | 2026-12-10 | Linux (x86_64) | separate `calli-mcp` project + mock daemon | `calli_status` / `calli_dial` / `calli_hangup` worked over MCP stdio. The mock call went `dialing` → `active` → `ended` (no hardware) |
-| 2026-12-11 | Linux (x86_64) | `phone serve --backend adb` + fake adb | `devices` / `dial` → `dialing` → `active` / `hangup` / incoming `ring` → `answer` / `watch` worked. `117;reboot` was rejected (no hardware) |
-| 2026-12-11 | Linux (x86_64) | `phone serve --backend modem` + `scripts/fake-modem.py` (TCP) | `devices` / dial / hang up / incoming → answer / remote hang-up (`NO CARRIER`) → `ended` worked (no hardware) |
-| 2026-12-11 | Debian 13 + Android 10 device (USB on Windows, adb forwarded with `ssh -R 15037:127.0.0.1:5037`) | `phone serve --backend adb` on hardware | `devices` detected the phone. `dumpsys` output matched expectations (added to tests). `dial` placed a call and `ringing` → `active` → `ended` was detected. Hang-up is "probably OK". Fixed a bug where a hand-dialed call was reported as `incoming`. Incoming untested |
-| 2026-12-11 | Linux (x86_64) | `phone dtmf` with mock / fake modem / fake adb / fake PipeWire Telephony | mock, modem (`AT+VTS` 1/2/#) and hfp (`SendTones 5#`) sent tones; adb returned `not_supported`; invalid characters and inactive calls returned errors (no hardware) |
+| 2026-12-11 | Linux (x86_64) | `calli serve --backend adb` + fake adb | `devices` / `dial` → `dialing` → `active` / `hangup` / incoming `ring` → `answer` / `watch` worked. `117;reboot` was rejected (no hardware) |
+| 2026-12-11 | Linux (x86_64) | `calli serve --backend modem` + `scripts/fake-modem.py` (TCP) | `devices` / dial / hang up / incoming → answer / remote hang-up (`NO CARRIER`) → `ended` worked (no hardware) |
+| 2026-12-11 | Debian 13 + Android 10 device (USB on Windows, adb forwarded with `ssh -R 15037:127.0.0.1:5037`) | `calli serve --backend adb` on hardware | `devices` detected the phone. `dumpsys` output matched expectations (added to tests). `dial` placed a call and `ringing` → `active` → `ended` was detected. Hang-up is "probably OK". Fixed a bug where a hand-dialed call was reported as `incoming`. Incoming untested |
+| 2026-12-11 | Linux (x86_64) | `calli dtmf` with mock / fake modem / fake adb / fake PipeWire Telephony | mock, modem (`AT+VTS` 1/2/#) and hfp (`SendTones 5#`) sent tones; adb returned `not_supported`; invalid characters and inactive calls returned errors (no hardware) |
 
 **HFP connection, outgoing calls and hang-up have been verified on a real
 Android 10 device. Incoming calls and answering have not been verified yet.**
@@ -152,18 +152,18 @@ After verifying incoming calls, update the record table in
 
 1. ~~Install PipeWire/WirePlumber on Debian 13 and make `org.pipewire.Telephony` appear~~ (done; TTY sessions need `seat-monitoring` disabled)
 2. ~~Pair a smartphone and confirm the Audio Gateway appears in `GetModems`~~ (done)
-3. ~~Implement the network audio MVP (`phone audio` + WebSocket + `pw-cat`)~~ (done; E2E-checked with fakes)
-4. ~~Run `phoned --backend hfp --audio` + `phone audio` on hardware and verify
+3. ~~Implement the network audio MVP (`calli audio` + WebSocket + `pw-cat`)~~ (done; E2E-checked with fakes)
+4. ~~Run `phoned --backend hfp --audio` + `calli audio` on hardware and verify
    send/receive from a Windows browser (SSH tunnel)~~ (done; clear two-way audio)
 5. Verify incoming calls, answering and audio on hardware with
    `docs/incoming-calls.md` (needs a second phone number)
 6. Apply differences found on hardware to `backend-hfp` / `audio`
 7. Replace polling with D-Bus signal subscription if needed
 8. Consider Opus, pairing, multiple clients and WebRTC
-9. Verify `phone dtmf` on real HFP hardware (call an automated switchboard and
+9. Verify `calli dtmf` on real HFP hardware (call an automated switchboard and
    press digits; rebuild the release `phoned` and restart it)
-10. Remaining adb backend work: confirm `phone hangup` ends an answered call,
-    and verify incoming calls / `phone answer` (needs a second phone number)
+10. Remaining adb backend work: confirm `calli hangup` ends an answered call,
+    and verify incoming calls / `calli answer` (needs a second phone number)
 11. Review feedback from the separate `calli-mcp` project and decide on event
     notifications, audio, and whether to merge it into the core (undecided)
 
@@ -172,9 +172,9 @@ After verifying incoming calls, update the record table in
 - one call at a time (by design)
 - control only by default. `--audio` implements HFP audio `Activate`, but
   real-device routing is under verification
-- `phone audio` depends on the SCO nodes activated by
+- `calli audio` depends on the SCO nodes activated by
   `phoned --backend hfp --audio`; no audio flows until the call is `active`
-- `phone audio` supports one client only, authentication is a per-start token
+- `calli audio` supports one client only, authentication is a per-start token
   only, and PCM is uncompressed (about 256 kbit/s per direction). It assumes
   binding to `127.0.0.1` plus an SSH tunnel
 - real-call network audio (send/receive from a Windows browser) is still

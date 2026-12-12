@@ -1,6 +1,9 @@
-//! `phone`: the calli command-line client.
-//!
-//! Every command is a thin JSON request to `phoned` over the Unix socket.
+// `calli`: the calli command-line client.
+//
+// Every command is a thin JSON request to `phoned` over the Unix socket.
+//
+// This file is also included by `src/bin/phone.rs`, the deprecated `phone`
+// alias, so keep it free of inner doc comments (`//!`).
 
 use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
@@ -53,10 +56,10 @@ impl From<&str> for CliError {
 
 #[derive(Debug, Parser)]
 #[command(
-    name = "phone",
+    name = "calli",
     version,
     about = "Control real phone calls from the command line",
-    after_help = "The daemon must be running: `phone serve` (or `phoned`).\n\
+    after_help = "The daemon must be running: `calli serve` (or `phoned`).\n\
                   The socket can be overridden with --socket or CALLI_SOCKET."
 )]
 struct Cli {
@@ -110,7 +113,7 @@ enum Cmd {
     Answer,
     /// Hang up the current call.
     Hangup,
-    /// Send DTMF tones (0-9 * # A-D) on the active call, e.g. `phone dtmf 1#`.
+    /// Send DTMF tones (0-9 * # A-D) on the active call, e.g. `calli dtmf 1#`.
     Dtmf {
         /// Tones to send.
         digits: String,
@@ -370,7 +373,7 @@ async fn request(socket: &Path, command: Command) -> Result<Response, CliError> 
 async fn connect(socket: &Path) -> Result<UnixStream, CliError> {
     UnixStream::connect(socket).await.map_err(|err| {
         CliError::connect(format!(
-            "cannot reach phoned on {}\n  {err}\n  start the daemon with `phone serve` or `phoned`",
+            "cannot reach phoned on {}\n  {err}\n  start the daemon with `calli serve` or `phoned`",
             socket.display()
         ))
     })

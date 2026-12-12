@@ -6,7 +6,7 @@ Requires python-dbus and PyGObject. Run inside a session bus, for example:
     dbus-run-session -- bash -c '
       python3 scripts/fake-telephony.py &
       ./target/debug/phoned --backend hfp &
-      ./target/debug/phone status
+      ./target/debug/calli status
     '
 
 Environment:

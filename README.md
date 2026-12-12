@@ -9,7 +9,7 @@ and any other app or AI agent.
 > There is a `mock` backend and a Bluetooth HFP control backend (`hfp`).
 > `hfp` dials, answers, hangs up and watches call state through PipeWire
 > Telephony (or oFono).
-> Call audio can be streamed by `phone audio` to a local WebSocket server and
+> Call audio can be streamed by `calli audio` to a local WebSocket server and
 > listened to / spoken into from a browser over an SSH tunnel (16 kHz mono PCM
 > MVP; Opus is not implemented).
 > `hfp` has been verified on a real Android device for outgoing calls and
@@ -19,14 +19,14 @@ and any other app or AI agent.
 ## Architecture
 
 ```
-phone CLI ──JSON/Unix socket──▶ phoned (daemon) ──▶ CallBackend
+calli CLI ──JSON/Unix socket──▶ phoned (daemon) ──▶ CallBackend
                                                     ├─ mock    (implemented)
                                                     ├─ hfp     (Bluetooth, experimental)
                                                     ├─ adb     (Android over adb, control only, experimental)
                                                     ├─ modem   (AT-command modem, control only, experimental)
                                                     └─ android (on-device app, not implemented)
 
-browser ──WebSocket/SSH tunnel──▶ phone audio ──pw-cat──▶ HFP SCO nodes
+browser ──WebSocket/SSH tunnel──▶ calli audio ──pw-cat──▶ HFP SCO nodes
 ```
 
 - `crates/core`: control protocol types, the `CallBackend` trait, the mock backend
@@ -35,7 +35,7 @@ browser ──WebSocket/SSH tunnel──▶ phone audio ──pw-cat──▶ HF
 - `crates/backend-modem`: drives LTE modules with AT commands
 - `crates/audio`: network audio bridge (WebSocket + PCM, `pw-cat`)
 - `crates/phoned`: hub daemon (`phoned`)
-- `crates/phone-cli`: CLI (`phone`)
+- `crates/calli-cli`: CLI (`calli`)
 - `docs/protocol.md`: control protocol specification
 - `docs/hfp-verification.md`: manual HFP verification procedure
 - `docs/network-audio.md`: network audio usage and design
@@ -55,27 +55,30 @@ Start the daemon in terminal 1:
 ```sh
 cargo run -p phoned
 # or
-cargo run -p calli-phone-cli -- serve
+cargo run -p calli-cli -- serve
 ```
 
 Operate it from terminal 2:
 
 ```sh
-phone status
-phone devices
-phone dial +819012345678 --yes   # mock auto-answers after 1.5 s
-phone watch                      # subscribe to state events
-phone dtmf 1#                    # send DTMF during a call (hfp / modem / mock)
-phone hangup
-phone calls --json
+calli status
+calli devices
+calli dial +819012345678 --yes   # mock auto-answers after 1.5 s
+calli watch                      # subscribe to state events
+calli dtmf 1#                    # send DTMF during a call (hfp / modem / mock)
+calli hangup
+calli calls --json
 ```
 
 Using the binaries directly:
 
 ```sh
 ./target/debug/phoned
-./target/debug/phone status
+./target/debug/calli status
 ```
+
+`calli` is the command name. `phone` is still built as a deprecated alias so
+existing scripts and adapters keep working.
 
 ## Quick start (Bluetooth HFP)
 
@@ -123,14 +126,14 @@ Start and operate:
 # also route call audio to the PC speakers/microphone (requires PipeWire audio)
 ./target/debug/phoned --backend hfp --audio
 
-./target/debug/phone status
-./target/debug/phone devices
-./target/debug/phone watch
-./target/debug/phone dial +819012345678 --yes
-./target/debug/phone hangup
+./target/debug/calli status
+./target/debug/calli devices
+./target/debug/calli watch
+./target/debug/calli dial +819012345678 --yes
+./target/debug/calli hangup
 ```
 
-Incoming calls on the phone show up in `phone watch`, and `phone answer`
+Incoming calls on the phone show up in `calli watch`, and `calli answer`
 answers them.
 
 > Audio is off by default. With `--audio`, `phoned` opens the PipeWire SCO
@@ -155,22 +158,22 @@ server:
 ./target/release/phoned --backend hfp --audio
 
 # terminal 2: audio server for the browser
-./target/release/phone audio
-# to change the address: ./target/release/phone audio --listen 127.0.0.1:8765
+./target/release/calli audio
+# to change the address: ./target/release/calli audio --listen 127.0.0.1:8765
 ```
 
-`phone audio` listens on `127.0.0.1:8765` by default. From Windows, open an SSH
+`calli audio` listens on `127.0.0.1:8765` by default. From Windows, open an SSH
 tunnel and load the page in a browser:
 
 ```powershell
 ssh -L 8765:127.0.0.1:8765 user@debian-host
 ```
 
-Open the `http://127.0.0.1:8765/#token=...` URL printed by `phone audio`
+Open the `http://127.0.0.1:8765/#token=...` URL printed by `calli audio`
 (the token changes on every start).
 
 Press "Connect", allow the microphone, then dial with
-`phone dial ... --yes`. The audio bridge starts automatically when the call
+`calli dial ... --yes`. The audio bridge starts automatically when the call
 becomes `active`.
 
 - audio format: 16 kHz mono s16le, 20 ms frames, WebSocket binary frames
@@ -183,7 +186,7 @@ becomes `active`.
   `127.0.0.1` and use an SSH tunnel
 - details and troubleshooting: `docs/network-audio.md`
 
-For incoming calls, run `phone answer` when `phone watch` shows `ringing`
+For incoming calls, run `calli answer` when `calli watch` shows `ringing`
 (the same audio path is used after answering). Real-device incoming-call
 testing needs a second phone number and has not been done yet. Design and
 procedure: `docs/incoming-calls.md`.
@@ -198,11 +201,11 @@ dbus-run-session -- bash -c '
   python3 scripts/fake-telephony.py &
   ./target/debug/phoned --backend hfp &
   sleep 1
-  ./target/debug/phone status
-  ./target/debug/phone dial +819012345678 --yes
+  ./target/debug/calli status
+  ./target/debug/calli dial +819012345678 --yes
   sleep 1
-  ./target/debug/phone status
-  ./target/debug/phone hangup
+  ./target/debug/calli status
+  ./target/debug/calli hangup
 '
 ```
 
@@ -217,10 +220,10 @@ only** (dial, answer, hang up, watch) and do not carry call audio.
 
 ```sh
 # drive Android over USB / wireless debugging adb (no app on the device)
-./target/debug/phone serve --backend adb [--adb-serial <serial>]
+./target/debug/calli serve --backend adb [--adb-serial <serial>]
 
 # drive a USB/serial LTE module with AT commands
-./target/debug/phone serve --backend modem --modem-port /dev/ttyUSB2
+./target/debug/calli serve --backend modem --modem-port /dev/ttyUSB2
 ```
 
 A fake `adb` (`scripts/fake-adb/adb`) and a fake modem
@@ -239,10 +242,10 @@ The socket directory is created with mode `0700` and the socket with `0600`.
 
 ## Caveats
 
-- `phone dial` can place a real, billable call, so it asks for confirmation by
+- `calli dial` can place a real, billable call, so it asks for confirmation by
   default. Non-interactive use requires `--yes`. `mock` never dials for real;
   `hfp` does.
-- Call audio (`phone audio`) is a 16 kHz mono PCM MVP. Connections are protected
+- Call audio (`calli audio`) is a 16 kHz mono PCM MVP. Connections are protected
   by a per-start token and an `Origin` check. Opus, pairing, multiple clients
   and automatic reconnection are not implemented.
 - `hfp` has been verified on a real Android device for outgoing calls and
@@ -257,10 +260,10 @@ Telegram, Discord or SIP are not part of the core; they live in separate
 projects as examples of using the CLI / API.
 
 - [`calli-mcp`](https://github.com/sunoi221/calli-mcp): a minimal example that
-  exposes `phone --json` as MCP tools over stdio
+  exposes `calli --json` as MCP tools over stdio
   (`status` / `devices` / `calls` / `dial` / `answer` / `hangup`).
 - [`calli-bridge`](https://github.com/sunoi221/calli-bridge): an example that
-  bridges `phone audio` into Telegram / Discord voice calls.
+  bridges `calli audio` into Telegram / Discord voice calls.
 
 Keeping MCP and the CLI in a single project may happen in the future, but it is
 **undecided** for now. The core stays a general-purpose CLI and integrations

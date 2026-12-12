@@ -97,7 +97,7 @@ fn prepare_socket(socket: &Path) -> Result<()> {
             bail!(
                 "another phoned is already running on {}{backend}\n\
                  hint: stop it, or run this one on its own socket, for example\n  \
-                 CALLI_SOCKET=$XDG_RUNTIME_DIR/calli/other.sock phone serve ...\n\
+                 CALLI_SOCKET=$XDG_RUNTIME_DIR/calli/other.sock calli serve ...\n\
                  (then set the same CALLI_SOCKET for the `phone` commands)",
                 socket.display()
             );

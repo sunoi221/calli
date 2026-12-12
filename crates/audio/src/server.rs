@@ -35,13 +35,13 @@ pub struct AudioConfig {
     pub playback_node: Option<String>,
     /// Keep WirePlumber's links to the PC speakers/microphone.
     ///
-    /// When false (the default), `phone audio` detaches the call stream from
+    /// When false (the default), `calli audio` detaches the call stream from
     /// local ALSA devices so only the browser hears and speaks.
     pub local_audio: bool,
     /// Access token the browser must present on `/ws`.
     ///
     /// `None` generates a random token at startup. The token is printed in the
-    /// URL to open, so only someone who can see the `phone audio` output can
+    /// URL to open, so only someone who can see the `calli audio` output can
     /// connect.
     pub token: Option<String>,
 }
@@ -205,7 +205,7 @@ async fn websocket(
         eprintln!("audio: rejected a WebSocket request with a missing or wrong token");
         return (
             StatusCode::UNAUTHORIZED,
-            "missing or wrong token: open the URL printed by `phone audio`\n",
+            "missing or wrong token: open the URL printed by `calli audio`\n",
         )
             .into_response();
     }

@@ -17,7 +17,7 @@ Windows ブラウザ
   │  http://127.0.0.1:8765/  (HTML + WebSocket)
   │  SSH トンネル -L 8765:127.0.0.1:8765
   ▼
-Debian: phone audio
+Debian: calli audio
   │  phoned の watch で通話状態を監視
   │  active の間だけ pw-cat を起動
   ├─ pw-cat --record ... --target bluez_input.*  ──▶ ブラウザへ PCM
@@ -27,14 +27,14 @@ PipeWire の HFP SCO ノード（phoned --backend hfp --audio が Activate）
 ```
 
 `phoned` が HFP の SCO トランスポートを `Activate` し、PipeWire が
-`bluez_input.*` / `bluez_output.*` ノードを作ります。`phone audio` は
+`bluez_input.*` / `bluez_output.*` ノードを作ります。`calli audio` は
 そのノードを `pw-cat` で直接読み書きするため、PC の既定スピーカー/マイクに
 依存しません。
 
 `pw-cat` には `--raw` を付けて起動します。これがないと、playback 側は
 stdin のファイルヘッダを読もうとしてブロックし、最初の PCM が届くまで
 PipeWire にストリームを作りません（＝電話側が無音のまま）。さらに
-`phone audio` はブラウザからフレームが来ない間も 20 ms ごとに無音を
+`calli audio` はブラウザからフレームが来ない間も 20 ms ごとに無音を
 書き込み、ストリームとリンクを維持します。
 
 ## 前提
@@ -73,20 +73,20 @@ hfp: using org.pipewire.Telephony on the session bus (1 audio gateway(s))
 hfp: HFP call audio activation enabled
 ```
 
-`phone serve --backend hfp --audio` でも同じです。
+`calli serve --backend hfp --audio` でも同じです。
 
 ### 2. Debian: 音声サーバ
 
 別ターミナルで:
 
 ```sh
-./target/release/phone audio
+./target/release/calli audio
 ```
 
 既定では `127.0.0.1:8765` を待ち受けます。変更する場合:
 
 ```sh
-./target/release/phone audio --listen 127.0.0.1:9000
+./target/release/calli audio --listen 127.0.0.1:9000
 ```
 
 起動ログ:
@@ -110,11 +110,11 @@ ssh -L 8765:127.0.0.1:8765 user@debian-host
 ```
 
 `-L` の左側が Windows のポート、右側が Debian 側のアドレスです。
-`phone audio --listen` を変えた場合は両方合わせてください。
+`calli audio --listen` を変えた場合は両方合わせてください。
 
 ### 4. Windows: ブラウザ
 
-`phone audio` が表示した URL（`#token=...` 付き）を開きます:
+`calli audio` が表示した URL（`#token=...` 付き）を開きます:
 
 ```text
 http://127.0.0.1:8765/#token=3f9c0d...
@@ -125,10 +125,10 @@ http://127.0.0.1:8765/#token=3f9c0d...
 3. Debian 側で発信する
 
 ```sh
-./target/release/phone dial +819012345678 --yes
+./target/release/calli dial +819012345678 --yes
 ```
 
-通話が `active` になると、`phone audio` 側に次のようなログが出ます:
+通話が `active` になると、`calli audio` 側に次のようなログが出ます:
 
 ```text
 audio: recording from bluez_input.AA_BB_CC_DD_EE_FF.headset-audio-gateway
@@ -155,7 +155,7 @@ PC のマイク → bluez_output（相手へ）
 
 という状態になり、「駅の中にいるみたい」と形容される騒音になります。
 
-`phone audio` は通話中、SCO ノードと `alsa_*` デバイスのリンクを自動的に外します
+`calli audio` は通話中、SCO ノードと `alsa_*` デバイスのリンクを自動的に外します
 （2秒ごとに再確認）。ログには次が出ます:
 
 ```text
@@ -165,7 +165,7 @@ audio: detached 2 local audio link(s); use --local-audio to keep them
 PC のスピーカー/マイクでも同時に通話したい場合は `--local-audio` を付けます:
 
 ```sh
-./target/release/phone audio --local-audio
+./target/release/calli audio --local-audio
 ```
 
 ## 音声形式
@@ -200,7 +200,7 @@ WAN 経由の SSH では帯域に注意してください。
 
 ## ノードの自動検出
 
-`phone audio` は `pw-dump` から HFP の SCO ノードを探します。
+`calli audio` は `pw-dump` から HFP の SCO ノードを探します。
 ノード名の `bluez_input` / `bluez_output` を最優先で向きを決めます:
 
 - `bluez_input...` → 電話のマイク（capture）
@@ -212,7 +212,7 @@ WAN 経由の SSH では帯域に注意してください。
 `headset-audio-gateway` を含むノードを優先し、A2DP の `bluez_input` /
 `bluez_output` は低い優先度で扱います。
 
-通話中にノードが見つからない場合、`phone audio` のログにはその時点の
+通話中にノードが見つからない場合、`calli audio` のログにはその時点の
 Bluetooth 音声ノードが一覧表示されます:
 
 ```text
@@ -225,7 +225,7 @@ audio: waiting for HFP audio nodes: no HFP call audio source found; ...
 
 ```sh
 # ノード名は通話中に pw-dump で確認する
-./target/release/phone audio \
+./target/release/calli audio \
   --capture-node bluez_input.AA_BB_CC_DD_EE_FF.0 \
   --playback-node bluez_output.AA_BB_CC_DD_EE_FF.1
 ```
@@ -253,7 +253,7 @@ pw-dump | grep -E 'node.name|media.class' | grep -iE 'bluez|headset|hfp|sco'
 
 - 通話が `active` になっているか確認する
 - `phoned` を `--backend hfp --audio` で起動したか確認する
-- `phone audio` のログに `waiting for HFP audio nodes` が出続ける場合:
+- `calli audio` のログに `waiting for HFP audio nodes` が出続ける場合:
 
 ```sh
 wpctl status | sed -n '1,45p'
@@ -261,7 +261,7 @@ pw-dump | grep -E 'node.name|media.class' | grep -i bluez
 ```
 
 SCO ノードは `Activate` の直後にはまだ存在しないことがあります。
-`phone audio` は 500ms ごとに再試行します。
+`calli audio` は 500ms ごとに再試行します。
 
 ### `failed to start pw-cat`
 
@@ -277,13 +277,13 @@ pw-cat --version
 - ブラウザのタブがミュートされていないか
 - ページの「ミュート」がオンになっていないか
 - 音量スライダーが 0 になっていないか
-- 通話が `active` か（`phone status`）
-- `phone audio` に `bridge started` が出ているか
+- 通話が `active` か（`calli status`）
+- `calli audio` に `bridge started` が出ているか
 
 通話中に `pw-link -l | grep -A2 pw-cat` を実行し、playback 用 `pw-cat` が
 `bluez_output...` に入力リンクされているか確認してください。リンクが無い、
 または `pw-cli ls Client` に playback の `pw-cat` が出てこない場合は、
-古い `phone audio` が動いています。`--raw` 対応のバイナリで起動し直してください。
+古い `calli audio` が動いています。`--raw` 対応のバイナリで起動し直してください。
 
 ### 電話側にだけ音が届かない
 
@@ -292,7 +292,7 @@ pw-cat は stdin のヘッダを待ってブロックし、ストリームを作
 
 ### Debian 側のスピーカーからも通話音が出る
 
-`phone audio` は通話中に SCO ノードと `alsa_*` のリンクを外すため、通常は
+`calli audio` は通話中に SCO ノードと `alsa_*` のリンクを外すため、通常は
 PC からは鳴りません。`--local-audio` を付けた場合だけローカルにも流れます。
 逆に、PC でも鳴らしたいのに鳴らない場合は `--local-audio` を確認してください。
 
@@ -332,7 +332,7 @@ MVP は 1 クライアントのみです。他のタブやブラウザを閉じ�
 `scripts/fake-audio/` に、偽の `pw-dump` / `pw-cat` と最小の WebSocket クライアントが
 あります。実機や PipeWire の SCO ノードなしで、次の配線を確認できます:
 
-- `phone audio` の HTML 配信と `/ws` upgrade
+- `calli audio` の HTML 配信と `/ws` upgrade
 - `active` でブリッジが始まり、640 バイトの PCM が流れる
 - ブラウザ相当のクライアントからのマイク PCM が `pw-cat` playback に届く
 - 通話終了でブリッジが止まる
@@ -346,12 +346,12 @@ export CALLI_AUDIO_TOKEN=test-token   # 固定トークン (省略時は起動�
 rm -f "$CALLI_SOCKET" "$CALLI_FAKE_PLAYBACK"
 
 ./target/debug/phoned --backend mock &
-./target/debug/phone audio --listen 127.0.0.1:18765 &
+./target/debug/calli audio --listen 127.0.0.1:18765 &
 sleep 1
-./target/debug/phone dial +819012345678 --yes
+./target/debug/calli dial +819012345678 --yes
 sleep 2
 python3 scripts/fake-audio/ws_client.py 18765 2
-./target/debug/phone hangup
+./target/debug/calli hangup
 ```
 
 詳細は `scripts/fake-audio/README.md` を参照してください。
@@ -361,7 +361,7 @@ python3 scripts/fake-audio/ws_client.py 18765 2
 
 実機で確認するときは、以下を `docs/ja/PROGRESS.md` の記録表に追記してください。
 
-- [ ] `phone audio` が起動し、`http://127.0.0.1:8765/` が開ける
+- [ ] `calli audio` が起動し、`http://127.0.0.1:8765/` が開ける
 - [ ] ブラウザで「接続」でき、マイク権限を許可できる
 - [ ] 発信して `active` になると `bridge started` が出る
 - [ ] 相手の声が Windows のスピーカー/ヘッドセットから聞こえる

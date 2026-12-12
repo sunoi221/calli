@@ -214,9 +214,9 @@ cargo build --release
 In another terminal:
 
 ```sh
-./target/release/phone status
-./target/release/phone devices
-./target/release/phone watch
+./target/release/calli status
+./target/release/calli devices
+./target/release/calli watch
 ```
 
 Confirm that `devices` lists the phone and `status` reports `backend: hfp`.
@@ -226,10 +226,10 @@ Confirm that `devices` lists the phone and `status` reports `backend: hfp`.
 ### Dialing
 
 ```sh
-./target/release/phone dial +819012345678 --yes
+./target/release/calli dial +819012345678 --yes
 ```
 
-`phone watch` should show a transition like:
+`calli watch` should show a transition like:
 
 ```
 dialing +819012345678 (outgoing)
@@ -245,22 +245,22 @@ This places a real call, so use a test number or a second device of your own.
 ### Hanging up
 
 ```sh
-./target/release/phone hangup
+./target/release/calli hangup
 ```
 
-A `call_ended` event appears and `phone calls` becomes empty.
+A `call_ended` event appears and `calli calls` becomes empty.
 
 ### Incoming calls and answering
 
-Call the phone and confirm that `phone watch` shows `ringing`.
+Call the phone and confirm that `calli watch` shows `ringing`.
 
 ```sh
-./target/release/phone status
-./target/release/phone answer
-./target/release/phone status
+./target/release/calli status
+./target/release/calli answer
+./target/release/calli status
 ```
 
-After `answer` the call becomes `active`. Hang up with `phone hangup` when done.
+After `answer` the call becomes `active`. Hang up with `calli hangup` when done.
 
 The design, expected logs, diagnosis steps and test items for incoming calls are
 in `docs/incoming-calls.md`. Follow that procedure for an end-to-end test that
@@ -278,7 +278,7 @@ transient error; the backend silently retries every 500 ms. Only investigate
 with §8 if `hfp: failed to activate HFP call audio` keeps appearing.
 
 To listen and speak through a Windows browser over an SSH tunnel instead of the
-PC speakers/microphone, see `docs/network-audio.md`. `phone audio` uses the SCO
+PC speakers/microphone, see `docs/network-audio.md`. `calli audio` uses the SCO
 nodes directly with `pw-cat`, so it works without `pipewire-audio`.
 
 ### 6.1 Moving audio into PipeWire
@@ -336,12 +336,12 @@ Node names vary by environment, so check the `pw-link -l` output.
 
 | Action | Expectation |
 |---|---|
-| `phone status` | `backend: hfp`, `call: none` when idle |
-| `phone devices` | exactly one connected phone |
-| `phone dial <num> --yes` | a real call, `dialing` → `active` (or `ringing`) |
+| `calli status` | `backend: hfp`, `call: none` when idle |
+| `calli devices` | exactly one connected phone |
+| `calli dial <num> --yes` | a real call, `dialing` → `active` (or `ringing`) |
 | incoming call | `ringing` (incoming) in `watch` |
-| `phone answer` | becomes `active` |
-| `phone hangup` | becomes `ended`, and `calls` is empty |
+| `calli answer` | becomes `active` |
+| `calli hangup` | becomes `ended`, and `calls` is empty |
 
 ## 8. Troubleshooting
 
@@ -351,7 +351,7 @@ Node names vary by environment, so check the `pw-link -l` output.
 | `pipewire: command not found` | PipeWire is not installed. Run the Debian steps in §0 |
 | `no_device` | `GetModems` is empty. Check the phone's "Calls" profile and Bluetooth connection |
 | `dbus_error` / `invalid_state` | Conflicting state on the phone. Look at the phone screen |
-| `dial_timeout` | `Dial` was accepted but no call appeared. Check the phone screen and `phone status` |
+| `dial_timeout` | `Dial` was accepted but no call appeared. Check the phone screen and `calli status` |
 | number is `unknown` | The network did not provide the caller ID. A limitation of the network |
 | no audio from the PC | Did you pass `--audio`? Does `wpctl status` list sinks/sources? See §6 |
 | `failed to activate HFP call audio` | Is the call `active`? Is PipeWire 1.4+ in use? Check `journalctl --user -u wireplumber -b` |
@@ -377,11 +377,11 @@ dbus-run-session -- bash -c '
   python3 scripts/fake-telephony.py &
   ./target/debug/phoned --backend hfp &
   sleep 1
-  ./target/debug/phone status
-  ./target/debug/phone dial +819012345678 --yes
+  ./target/debug/calli status
+  ./target/debug/calli dial +819012345678 --yes
   sleep 1
-  ./target/debug/phone status
-  ./target/debug/phone hangup
+  ./target/debug/calli status
+  ./target/debug/calli hangup
 '
 ```
 
@@ -392,8 +392,8 @@ CALLI_FAKE_OFONO_COMPAT=1 dbus-run-session -- bash -c '
   python3 scripts/fake-telephony.py &
   ./target/debug/phoned --backend hfp &
   sleep 1
-  ./target/debug/phone devices
-  ./target/debug/phone dial +819012345678 --yes
+  ./target/debug/calli devices
+  ./target/debug/calli dial +819012345678 --yes
 '
 ```
 
@@ -404,9 +404,9 @@ CALLI_FAKE_INCOMING_SECONDS=5 dbus-run-session -- bash -c '
   python3 scripts/fake-telephony.py &
   ./target/debug/phoned --backend hfp &
   sleep 6
-  ./target/debug/phone status
-  ./target/debug/phone answer
-  ./target/debug/phone hangup
+  ./target/debug/calli status
+  ./target/debug/calli answer
+  ./target/debug/calli hangup
 '
 ```
 
@@ -419,9 +419,9 @@ dbus-run-session -- bash -c '
   python3 scripts/fake-telephony.py > fake.log 2>&1 &
   ./target/debug/phoned --backend hfp --audio > phoned.log 2>&1 &
   sleep 1
-  ./target/debug/phone dial +819012345678 --yes
+  ./target/debug/calli dial +819012345678 --yes
   sleep 3
-  ./target/debug/phone hangup
+  ./target/debug/calli hangup
   cat fake.log
 '
 ```
@@ -439,5 +439,5 @@ include MAC addresses, serial numbers or other identifying details.
 | 2026-12-10 | Linux (x86_64) | Fake D-Bus service (oFono array shape) | none | control flow OK (no hardware) |
 | 2026-12-10 | Debian 13 (x86_64) | not installed | not paired | confirmed `org.pipewire.Telephony` is absent |
 | 2026-12-10 | Debian 13 (x86_64) | PipeWire 1.4.2 + WirePlumber 0.5.8 (TTY, seat-monitoring disabled) | not paired | Telephony service visible; `GetModems` empty |
-| 2026-12-10 | Debian 13 (x86_64) | PipeWire 1.4.2 + WirePlumber 0.5.8 | Android 10 device | `phone devices` / `status` detect `ag1`. Dial (`dial` → `active` → `hangup` → `ended`) OK. `--audio` succeeds after `invalid_state`. Incoming calls, answering and audio routing untested |
+| 2026-12-10 | Debian 13 (x86_64) | PipeWire 1.4.2 + WirePlumber 0.5.8 | Android 10 device | `calli devices` / `status` detect `ag1`. Dial (`dial` → `active` → `hangup` → `ended`) OK. `--audio` succeeds after `invalid_state`. Incoming calls, answering and audio routing untested |
 | 2026-12-10 | Linux (x86_64) | Fake PipeWire Telephony + `--audio` | none | confirmed `AudioGatewayTransport1.Activate` is called (no real audio) |

@@ -2,7 +2,7 @@
 
 # modem バックエンド（AT コマンド）
 
-`phone serve --backend modem` は、USB/シリアル接続の LTE モジュール
+`calli serve --backend modem` は、USB/シリアル接続の LTE モジュール
 （Quectel、SIMCom、Huawei など）を、3GPP TS 27.007 の標準 AT コマンドで操作します。
 
 **状態: 実験的。** プロセス内の偽モデム（単体テスト）と `scripts/fake-modem.py` でのみ
@@ -38,11 +38,11 @@
 
 ```sh
 # AT ポートは機種で異なります（Quectel は多くの場合 /dev/ttyUSB2）
-./target/debug/phone serve --backend modem --modem-port /dev/ttyUSB2
+./target/debug/calli serve --backend modem --modem-port /dev/ttyUSB2
 # 速度を変える場合
-./target/debug/phone serve --backend modem --modem-port /dev/ttyACM0 --modem-baud 9600
+./target/debug/calli serve --backend modem --modem-port /dev/ttyACM0 --modem-baud 9600
 # ser2net などで TCP に出したモデム
-./target/debug/phone serve --backend modem --modem-port tcp:192.0.2.30:7777
+./target/debug/calli serve --backend modem --modem-port tcp:192.0.2.30:7777
 ```
 
 `--modem-port` は環境変数 `CALLI_MODEM` でも指定できます。シリアルポートを開くには
@@ -54,10 +54,10 @@
 ```sh
 python3 scripts/fake-modem.py --listen 127.0.0.1:7777
 # 別ターミナル
-./target/debug/phone serve --backend modem --modem-port tcp:127.0.0.1:7777
+./target/debug/calli serve --backend modem --modem-port tcp:127.0.0.1:7777
 # 別ターミナル
-./target/debug/phone dial --yes 0312345678
-./target/debug/phone hangup
+./target/debug/calli dial --yes 0312345678
+./target/debug/calli hangup
 ```
 
 偽モデムの標準入力に `ring 09011112222` と打つと着信、`hangup` と打つと

@@ -3,7 +3,7 @@
 
 Usage:
     python3 scripts/fake-modem.py --listen 127.0.0.1:7777
-    phone serve --backend modem --modem-port tcp:127.0.0.1:7777
+    calli serve --backend modem --modem-port tcp:127.0.0.1:7777
 
 Type `ring [number]` on this script's stdin to simulate an incoming call.
 An outgoing call is "dialing" (stat 2) for 1.5 s, then active (stat 0).

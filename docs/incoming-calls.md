@@ -10,8 +10,8 @@
 ## 1. Scope
 
 - detect an incoming call on the phone with `calli`
-- answer it with `phone answer`
-- reject it / hang up with `phone hangup`
+- answer it with `calli answer`
+- reject it / hang up with `calli hangup`
 - after answering, pull HFP audio to the PC (browser) and hold the conversation
 - out of scope: auto-answer, multiple simultaneous calls (call waiting) and
   forwarding
@@ -22,11 +22,11 @@
 |---|---|
 | Incoming detection (`GetCalls` `incoming` → `Ringing`) | implemented (verified with the fake service) |
 | `Direction::Incoming` detection | implemented (inferred from the state name) |
-| `call_updated` event for `phone watch` | implemented |
-| `phone answer` (`VoiceCall.Answer`) | implemented (verified with the fake service) |
-| `phone hangup` rejects a ringing call | implemented (calls `Hangup`; unverified on hardware) |
+| `call_updated` event for `calli watch` | implemented |
+| `calli answer` (`VoiceCall.Answer`) | implemented (verified with the fake service) |
+| `calli hangup` rejects a ringing call | implemented (calls `Hangup`; unverified on hardware) |
 | HFP audio `Activate` after answering | implemented (verified on hardware for outgoing calls) |
-| automatic bridge start in `phone audio` | implemented (verified on hardware for outgoing calls) |
+| automatic bridge start in `calli audio` | implemented (verified on hardware for outgoing calls) |
 | **incoming calls and answering on hardware** | **unverified** |
 
 How to check with the fake service:
@@ -36,9 +36,9 @@ CALLI_FAKE_INCOMING_SECONDS=5 dbus-run-session -- bash -c '
   python3 scripts/fake-telephony.py &
   ./target/debug/phoned --backend hfp &
   sleep 6
-  ./target/debug/phone status
-  ./target/debug/phone answer
-  ./target/debug/phone hangup
+  ./target/debug/calli status
+  ./target/debug/calli answer
+  ./target/debug/calli hangup
 '
 ```
 
@@ -58,7 +58,7 @@ phoned: GetCalls on each 500 ms Refresh
   ▼
 call_updated event to watch subscribers
   ▼
-phone answer → VoiceCall.Answer
+calli answer → VoiceCall.Answer
   ▼
 state "active" → CallState::Active
   ▼
@@ -66,7 +66,7 @@ phoned --audio: AudioGatewayTransport1.Activate (retried on invalid_state)
   ▼
 bluez_input / bluez_output appear in PipeWire
   ▼
-phone audio: detects the nodes and starts pw-cat (bridge started)
+calli audio: detects the nodes and starts pw-cat (bridge started)
   ▼
 browser: "in call with +81... (audio active)"
 ```
@@ -88,7 +88,7 @@ to be `Outgoing`.
 
 ### 4.1 Never answer automatically
 
-Incoming calls are always answered with `phone answer`. `calli` is a general
+Incoming calls are always answered with `calli answer`. `calli` is a general
 CLI / API, so answering on its own is dangerous (spoofing, accidental answers).
 Use cases that want auto-answer should build `watch` → `answer` in an adapter.
 
@@ -101,7 +101,7 @@ A prompt would cause missed calls, so `answer` stays immediate.
 ### 4.3 Reject with `hangup`
 
 `VoiceCall.Hangup` also works on a ringing call and stops the incoming call on
-the phone. Instead of adding a command, `phone hangup` expresses both "reject"
+the phone. Instead of adding a command, `calli hangup` expresses both "reject"
 and "hang up". A `reject` alias (calling the same `Hangup`) can be added later
 if an explicit intent is wanted.
 
@@ -117,8 +117,8 @@ With `phoned --backend hfp --audio`, **every call that becomes active** has SCO
 activated, regardless of direction. So answering on the handset also moves audio
 to the PC. That is convenient when sitting at the PC, but if you answer with the
 phone to your ear the audio moves to the PC. A future
-`--audio=auto|manual` option could activate only for `phone answer` /
-`phone dial`.
+`--audio=auto|manual` option could activate only for `calli answer` /
+`calli dial`.
 
 ### 4.6 Ring tones and notifications are outside the core
 
@@ -135,7 +135,7 @@ returns but the call never becomes `active`, this should be made strict.
 
 Not required. Only if there is spare time, so hardware testing is not blocked.
 
-- [ ] add `phone reject` as an alias of `hangup` (clearer intent)
+- [ ] add `calli reject` as an alias of `hangup` (clearer intent)
 - [ ] add `--audio=auto|manual` (4.5)
 - [ ] log incoming calls in `phoned` (currently only the audio side logs):
       `hfp: incoming call from +81...`
@@ -148,8 +148,8 @@ Not required. Only if there is spare time, so hardware testing is not blocked.
 
 ### 6.0 Prerequisites
 
-- connected over Android + HFP (`phone devices` lists `ag1`)
-- `phoned` and `phone audio` are running
+- connected over Android + HFP (`calli devices` lists `ag1`)
+- `phoned` and `calli audio` are running
 - the Windows browser has `http://127.0.0.1:8765/` open and connected
 
 ```sh
@@ -157,10 +157,10 @@ Not required. Only if there is spare time, so hardware testing is not blocked.
 ./target/release/phoned --backend hfp --audio
 
 # terminal 2
-./target/release/phone audio
+./target/release/calli audio
 
 # terminal 3 (event monitor)
-./target/release/phone watch
+./target/release/calli watch
 ```
 
 ### 6.1 Detect the incoming call
@@ -170,10 +170,10 @@ Call the phone from another number.
 Expected:
 
 ```text
-# phone watch
+# calli watch
 {"seq":1,"event":"call_updated","data":{"id":"...","number":"+81...","direction":"incoming","state":"ringing",...}}
 
-# phone status
+# calli status
 ag1/call1 ringing +81... (incoming)
 ```
 
@@ -186,8 +186,8 @@ Checks:
 ### 6.2 Answer and audio
 
 ```sh
-./target/release/phone answer
-./target/release/phone status   # becomes active
+./target/release/calli answer
+./target/release/calli status   # becomes active
 ```
 
 Expected logs:
@@ -196,7 +196,7 @@ Expected logs:
 # phoned
 hfp: activated HFP call audio        (or "already active")
 
-# phone audio
+# calli audio
 audio: call state=active number=+81...
 audio: recording from bluez_input...
 audio: playing to     bluez_output...
@@ -211,7 +211,7 @@ conversation should work, and nothing should come out of the PC speakers
 ### 6.3 Hang up
 
 ```sh
-./target/release/phone hangup
+./target/release/calli hangup
 ```
 
 Expected: a `call_ended` event, `bridge stopped`, and the browser returns to
@@ -222,7 +222,7 @@ Expected: a `call_ended` event, `bridge stopped`, and the browser returns to
 Receive a call, then without answering:
 
 ```sh
-./target/release/phone hangup
+./target/release/calli hangup
 ```
 
 Expected: the phone stops ringing and the caller does not get a call.
@@ -230,10 +230,10 @@ Expected: the phone stops ringing and the caller does not get a call.
 
 ### 6.5 Answering on the phone itself
 
-Receive a call and answer on the phone screen (do not use `phone answer`).
+Receive a call and answer on the phone screen (do not use `calli answer`).
 
 Expected: `phoned` detects `active` and `--audio` moves audio to the PC.
-`phone audio` logs `bridge started`.
+`calli audio` logs `bridge started`.
 
 Note: because audio moves to the PC, holding the phone to your ear gives no
 sound. This is the known behavior from 4.5. Without `--audio`, audio stays on
@@ -243,7 +243,7 @@ the phone.
 
 Let the call ring out, or have the caller hang up before answering.
 
-Expected: `call_updated` then `call_ended` (or `ended`), and `phone calls`
+Expected: `call_updated` then `call_ended` (or `ended`), and `calli calls`
 becomes empty.
 
 ### 6.7 What to record
@@ -269,8 +269,8 @@ busctl --user call org.pipewire.Telephony /org/pipewire/Telephony/ag1 \
 ```
 
 - no call here → a problem on the phone or in PipeWire (check the HFP connection)
-- a call appears but `calli` does not see it → compare `phone watch` and
-  `phone status`
+- a call appears but `calli` does not see it → compare `calli watch` and
+  `calli status`
 
 ### `answer` returns `no_incoming_call`
 
@@ -284,7 +284,7 @@ busctl --user call org.pipewire.Telephony /org/pipewire/Telephony/ag1 \
 - does `phoned` log `hfp: activated HFP call audio`?
 - if `invalid_state` keeps appearing, SCO is not ready yet. If it persists for
   several seconds, check `busctl --user get-property ... State`
-- does `phone audio` log `bridge started`?
+- does `calli audio` log `bridge started`?
 - if nodes are missing, see the diagnosis section of `docs/network-audio.md`
 
 ### The other party cannot hear us / noise

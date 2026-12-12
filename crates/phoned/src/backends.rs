@@ -1,4 +1,4 @@
-//! Backend selection shared by `phoned` and `phone serve`.
+//! Backend selection shared by `phoned` and `calli serve`.
 
 use std::sync::Arc;
 

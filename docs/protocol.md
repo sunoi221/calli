@@ -3,7 +3,7 @@
 **English** | [日本語](ja/protocol.md)
 
 Specification of the control plane between `phoned` and clients such as the
-`phone` CLI.
+`calli` CLI.
 
 - Transport: Unix domain socket
 - Framing: newline-delimited JSON (NDJSON). One line = one JSON object
@@ -62,7 +62,7 @@ Success:
 Failure:
 
 ```json
-{"id":2,"ok":false,"error":{"code":"busy","message":"another call is already in progress","hint":"hang up the current call first: `phone hangup`"}}
+{"id":2,"ok":false,"error":{"code":"busy","message":"another call is already in progress","hint":"hang up the current call first: `calli hangup`"}}
 ```
 
 Main error codes:

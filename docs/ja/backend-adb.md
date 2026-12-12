@@ -2,7 +2,7 @@
 
 # adb バックエンド（Android、アプリ不要）
 
-`phone serve --backend adb` は、Android 端末を **adb のシェルコマンドだけ**で操作します。
+`calli serve --backend adb` は、Android 端末を **adb のシェルコマンドだけ**で操作します。
 端末にアプリを入れる必要はありません。USB でも、ネットワーク越し（`adb connect` /
 ワイヤレスデバッグ）でも使えます。
 
@@ -41,7 +41,7 @@ Shizuku がアプリに与える権限は adb の `shell` ユーザーと同じ�
   `hfp` バックエンド（Bluetooth）を使うか、将来の Android アプリを待ってください。
 - 画面ロック中や、SIM 選択ダイアログが出る端末では発信が止まることがあります。
 - `KEYCODE_CALL` で応答できない機種があります（その場合は `answer_failed`）。
-- **DTMF (`phone dtmf`) は非対応**です（`not_supported`）。`input keyevent` の数字キーは
+- **DTMF (`calli dtmf`) は非対応**です（`not_supported`）。`input keyevent` の数字キーは
   通話画面のダイヤルパッドが開いているときしか届かず、確実に送れないためです。
   DTMF が必要なら `hfp` バックエンドを使ってください。
 
@@ -51,17 +51,17 @@ Shizuku がアプリに与える権限は adb の `shell` ユーザーと同じ�
 # 端末で「USB デバッグ」を有効にし、PC で許可する
 adb devices
 
-./target/debug/phone serve --backend adb
+./target/debug/calli serve --backend adb
 # 複数台つないでいる場合
-./target/debug/phone serve --backend adb --adb-serial 0123456789ABCDEF
+./target/debug/calli serve --backend adb --adb-serial 0123456789ABCDEF
 # adb の場所を指定する場合
-CALLI_ADB=/opt/platform-tools/adb ./target/debug/phone serve --backend adb
+CALLI_ADB=/opt/platform-tools/adb ./target/debug/calli serve --backend adb
 
 # 別ターミナルで
-./target/debug/phone devices
-./target/debug/phone watch
-./target/debug/phone dial 117      # 確認プロンプトが出ます
-./target/debug/phone hangup
+./target/debug/calli devices
+./target/debug/calli watch
+./target/debug/calli dial 117      # 確認プロンプトが出ます
+./target/debug/calli hangup
 ```
 
 ### 電話を Windows につなぎ、Debian から SSH で作業する場合
@@ -80,14 +80,14 @@ ssh -R 15037:127.0.0.1:5037 <user>@<debian>
 # Debian
 export ANDROID_ADB_SERVER_PORT=15037
 adb devices                                  # Windows につないだ電話が見える
-./target/debug/phone serve --backend adb
+./target/debug/calli serve --backend adb
 ```
 
 - 15037 番にしているのは、Debian 側の adb（5037 番）と衝突させないためです。
 - この環境変数のまま `adb kill-server` すると Windows の adb サーバーが止まります。
 - SSH を切ると転送も切れます。
 - 別のデーモン（例: HFP）が既定のソケットで動いている場合は、
-  `CALLI_SOCKET=$XDG_RUNTIME_DIR/calli/adb.sock` を `phone serve` と各 `phone`
+  `CALLI_SOCKET=$XDG_RUNTIME_DIR/calli/adb.sock` を `calli serve` と各 `calli`
   コマンドの両方に設定してください。
 
 ネットワーク越しに使う場合は、端末のワイヤレスデバッグか `adb tcpip 5555` の後に
@@ -98,11 +98,11 @@ adb devices                                  # Windows につないだ電話が�
 
 ```sh
 export CALLI_ADB=$PWD/scripts/fake-adb/adb
-./target/debug/phone serve --backend adb &
-./target/debug/phone dial --yes +81312345678   # 1.5 秒後に active
-./target/debug/phone hangup
+./target/debug/calli serve --backend adb &
+./target/debug/calli dial --yes +81312345678   # 1.5 秒後に active
+./target/debug/calli hangup
 scripts/fake-adb/adb ring 09011112222          # 着信を発生させる
-./target/debug/phone answer
+./target/debug/calli answer
 ```
 
 自動テスト: `cargo test -p calli-backend-adb`（python3 が必要。実機不要）。

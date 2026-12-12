@@ -1,14 +1,20 @@
 [package]
-name = "calli-phone-cli"
+name = "calli-cli"
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
 license.workspace = true
-description = "`phone` CLI for calli"
+description = "calli command-line client"
 
 [[bin]]
-name = "phone"
+name = "calli"
 path = "src/main.rs"
+
+# Deprecated alias kept so existing scripts and adapters that call `phone`
+# keep working. New documentation uses `calli`.
+[[bin]]
+name = "phone"
+path = "src/bin/phone.rs"
 
 [dependencies]
 anyhow.workspace = true

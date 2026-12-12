@@ -7,7 +7,7 @@
 > **現在の状態: 開発初期 (MVP)**
 > `mock` バックエンドと、Bluetooth HFP の制御バックエンド (`hfp`) があります。
 > `hfp` は PipeWire Telephony（または oFono）経由で発信・応答・切断・状態監視を行います。
-> 通話音声は `phone audio` でローカルの WebSocket サーバに流し、SSH トンネル経由の
+> 通話音声は `calli audio` でローカルの WebSocket サーバに流し、SSH トンネル経由の
 > ブラウザ（Windows など）で聞き話せます（16 kHz mono PCM の MVP、Opus は未対応）。
 > `hfp` は Android 実機で発信・切断まで確認済みで、着信・応答・実音声はまだ検証していません。
 > 手順は `docs/ja/hfp-verification.md` と `docs/ja/network-audio.md` を参照してください。
@@ -15,14 +15,14 @@
 ## 構成
 
 ```
-phone CLI ──JSON/Unix socket──▶ phoned (デーモン) ──▶ CallBackend
+calli CLI ──JSON/Unix socket──▶ phoned (デーモン) ──▶ CallBackend
                                                       ├─ mock (実装済み)
                                                       ├─ hfp  (Bluetooth・実験的)
                                                       ├─ adb  (Android を adb で操作・制御のみ・実験的)
                                                       ├─ modem (AT コマンドのモデム・制御のみ・実験的)
                                                       └─ android (アプリ方式・未実装)
 
-ブラウザ ──WebSocket/SSHトンネル──▶ phone audio ──pw-cat──▶ HFP SCOノード
+ブラウザ ──WebSocket/SSHトンネル──▶ calli audio ──pw-cat──▶ HFP SCOノード
 ```
 
 - `crates/core`: 制御プロトコル型、`CallBackend` トレイト、モックバックエンド
@@ -31,7 +31,7 @@ phone CLI ──JSON/Unix socket──▶ phoned (デーモン) ──▶ CallBa
 - `crates/backend-modem`: LTE モジュール等を AT コマンドで操作するバックエンド
 - `crates/audio`: ネットワーク音声ブリッジ（WebSocket + PCM、`pw-cat`）
 - `crates/phoned`: ハブデーモン (`phoned`)
-- `crates/phone-cli`: CLI (`phone`)
+- `crates/calli-cli`: CLI (`calli`)
 - `docs/protocol.md`: 制御プロトコル仕様
 - `docs/hfp-verification.md`: HFP の実機検証手順
 - `docs/network-audio.md`: ネットワーク音声の使い方と設計
@@ -51,27 +51,30 @@ cargo build
 ```sh
 cargo run -p phoned
 # または
-cargo run -p calli-phone-cli -- serve
+cargo run -p calli-cli -- serve
 ```
 
 ターミナル 2 で操作:
 
 ```sh
-phone status
-phone devices
-phone dial +819012345678 --yes   # mock では 1.5 秒後に自動応答
-phone watch                      # 状態イベントを購読
-phone dtmf 1#                    # 通話中に DTMF を送る (hfp / modem / mock)
-phone hangup
-phone calls --json
+calli status
+calli devices
+calli dial +819012345678 --yes   # mock では 1.5 秒後に自動応答
+calli watch                      # 状態イベントを購読
+calli dtmf 1#                    # 通話中に DTMF を送る (hfp / modem / mock)
+calli hangup
+calli calls --json
 ```
 
 バイナリを直接使う場合:
 
 ```sh
 ./target/debug/phoned
-./target/debug/phone status
+./target/debug/calli status
 ```
+
+コマンド名は `calli` です。`phone` は既存のスクリプトやアダプタを壊さない
+ための非推奨エイリアスとして引き続きビルドされます。
 
 ## クイックスタート (Bluetooth HFP)
 
@@ -117,14 +120,14 @@ busctl tree org.ofono
 # PC のスピーカー/マイクでも通話する場合（PipeWire 音声が必要）
 ./target/debug/phoned --backend hfp --audio
 
-./target/debug/phone status
-./target/debug/phone devices
-./target/debug/phone watch
-./target/debug/phone dial +819012345678 --yes
-./target/debug/phone hangup
+./target/debug/calli status
+./target/debug/calli devices
+./target/debug/calli watch
+./target/debug/calli dial +819012345678 --yes
+./target/debug/calli hangup
 ```
 
-スマホ側の着信は `phone watch` で表示され、`phone answer` で応答できます。
+スマホ側の着信は `calli watch` で表示され、`calli answer` で応答できます。
 
 > 既定は制御のみです。`--audio` を付けると、通話が `active` になったときに
 > PipeWire の SCO トランスポートを開き、PC のスピーカー/マイクへ音声を回します
@@ -146,21 +149,21 @@ Debian 側で、HFP 音声を有効にしたデーモンと音声サーバを起
 ./target/release/phoned --backend hfp --audio
 
 # ターミナル 2: ブラウザ向けの音声サーバ
-./target/release/phone audio
-# 変更する場合: ./target/release/phone audio --listen 127.0.0.1:8765
+./target/release/calli audio
+# 変更する場合: ./target/release/calli audio --listen 127.0.0.1:8765
 ```
 
-`phone audio` は既定で `127.0.0.1:8765` を待ち受けます。
+`calli audio` は既定で `127.0.0.1:8765` を待ち受けます。
 Windows から SSH トンネルを張り、ブラウザで開きます:
 
 ```powershell
 ssh -L 8765:127.0.0.1:8765 user@debian-host
 ```
 
-`phone audio` が表示する `http://127.0.0.1:8765/#token=...` を開きます
+`calli audio` が表示する `http://127.0.0.1:8765/#token=...` を開きます
 （トークンは起動ごとに変わります）。
 
-「接続」を押してマイクを許可し、`phone dial ... --yes` で発信します。
+「接続」を押してマイクを許可し、`calli dial ... --yes` で発信します。
 通話が `active` になると自動で音声ブリッジが始まります。
 
 - 音声形式: 16 kHz mono s16le、20 ms フレーム、WebSocket のバイナリフレーム
@@ -171,7 +174,7 @@ ssh -L 8765:127.0.0.1:8765 user@debian-host
   通信は暗号化されないので、`127.0.0.1` バインド + SSH トンネル前提です
 - 詳細とトラブルシューティングは `docs/ja/network-audio.md`
 
-着信は `phone watch` に `ringing` が出たら `phone answer` で応答します
+着信は `calli watch` に `ringing` が出たら `calli answer` で応答します
 （応答後は同じ音声経路に自動で切り替わります）。実機での着信テストは
 2台目の番号が必要なため未実施です。手順と設計は `docs/ja/incoming-calls.md`。
 
@@ -185,11 +188,11 @@ dbus-run-session -- bash -c '
   python3 scripts/fake-telephony.py &
   ./target/debug/phoned --backend hfp &
   sleep 1
-  ./target/debug/phone status
-  ./target/debug/phone dial +819012345678 --yes
+  ./target/debug/calli status
+  ./target/debug/calli dial +819012345678 --yes
   sleep 1
-  ./target/debug/phone status
-  ./target/debug/phone hangup
+  ./target/debug/calli status
+  ./target/debug/calli hangup
 '
 ```
 
@@ -203,10 +206,10 @@ Bluetooth を使わない方法として、次の 2 つを用意しています�
 
 ```sh
 # Android を USB / ワイヤレスデバッグの adb で操作（端末にアプリ不要）
-./target/debug/phone serve --backend adb [--adb-serial <serial>]
+./target/debug/calli serve --backend adb [--adb-serial <serial>]
 
 # USB/シリアルの LTE モジュールを AT コマンドで操作
-./target/debug/phone serve --backend modem --modem-port /dev/ttyUSB2
+./target/debug/calli serve --backend modem --modem-port /dev/ttyUSB2
 ```
 
 偽の `adb` (`scripts/fake-adb/adb`) と偽モデム (`scripts/fake-modem.py`) で、
@@ -225,9 +228,9 @@ Bluetooth を使わない方法として、次の 2 つを用意しています�
 
 ## 注意
 
-- `phone dial` は課金・実発信につながる操作のため、デフォルトで確認プロンプトを出します。
+- `calli dial` は課金・実発信につながる操作のため、デフォルトで確認プロンプトを出します。
   非対話環境では `--yes` が必要です。`mock` は実際には発信しませんが、`hfp` は実発信します。
-- 通話音声の転送 (`phone audio`) は、まず 16 kHz mono PCM の MVP です。
+- 通話音声の転送 (`calli audio`) は、まず 16 kHz mono PCM の MVP です。
   接続は起動ごとのトークンと Origin 検査で保護します。Opus 圧縮、ペアリング、
   複数クライアント、自動再接続は未対応です。
 - `hfp` は Android 実機で発信・切断まで確認済みです。着信・応答はまだ検証していません。
@@ -239,10 +242,10 @@ Bluetooth を使わない方法として、次の 2 つを用意しています�
 calli 本体は汎用的な通話 CLI / API で、MCP・Telegram・Discord・SIP などの連携は
 本体に含めていません。CLI / API の利用例として、別プロジェクトで管理しています。
 
-- [`calli-mcp`](https://github.com/sunoi221/calli-mcp): `phone --json` を MCP ツール（stdio）
+- [`calli-mcp`](https://github.com/sunoi221/calli-mcp): `calli --json` を MCP ツール（stdio）
   として公開する最小構成の例。`status` / `devices` / `calls` / `dial` / `answer` /
   `hangup` を提供します。
-- [`calli-bridge`](https://github.com/sunoi221/calli-bridge): `phone audio` を
+- [`calli-bridge`](https://github.com/sunoi221/calli-bridge): `calli audio` を
   Telegram / Discord の通話へ中継する例。
 
 将来、MCP と CLI を同じプロジェクトへ統合する可能性はありますが、現時点では

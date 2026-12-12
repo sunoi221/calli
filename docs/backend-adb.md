@@ -2,7 +2,7 @@
 
 **English** | [日本語](ja/backend-adb.md)
 
-`phone serve --backend adb` drives an Android device using **only adb shell
+`calli serve --backend adb` drives an Android device using **only adb shell
 commands**. No app needs to be installed. It works over USB or over the network
 (`adb connect` / wireless debugging).
 
@@ -45,7 +45,7 @@ setup app-free and minimal.
 - Dialing may stall while the screen is locked or when a SIM-selection dialog
   appears.
 - Some devices cannot answer with `KEYCODE_CALL` (you get `answer_failed`).
-- **DTMF (`phone dtmf`) is not supported** (`not_supported`). The
+- **DTMF (`calli dtmf`) is not supported** (`not_supported`). The
   `input keyevent` number keys only arrive while the in-call dial pad is open,
   which is not reliable. Use the `hfp` backend for DTMF.
 
@@ -55,17 +55,17 @@ setup app-free and minimal.
 # enable USB debugging on the device and authorize the PC
 adb devices
 
-./target/debug/phone serve --backend adb
+./target/debug/calli serve --backend adb
 # with several devices connected
-./target/debug/phone serve --backend adb --adb-serial 0123456789ABCDEF
+./target/debug/calli serve --backend adb --adb-serial 0123456789ABCDEF
 # point at a specific adb binary
-CALLI_ADB=/opt/platform-tools/adb ./target/debug/phone serve --backend adb
+CALLI_ADB=/opt/platform-tools/adb ./target/debug/calli serve --backend adb
 
 # in another terminal
-./target/debug/phone devices
-./target/debug/phone watch
-./target/debug/phone dial 117      # asks for confirmation
-./target/debug/phone hangup
+./target/debug/calli devices
+./target/debug/calli watch
+./target/debug/calli dial 117      # asks for confirmation
+./target/debug/calli hangup
 ```
 
 ### Using a phone attached to Windows, controlled from Debian over SSH
@@ -85,15 +85,15 @@ ssh -R 15037:127.0.0.1:5037 <user>@<debian>
 # Debian
 export ANDROID_ADB_SERVER_PORT=15037
 adb devices                                  # the phone attached to Windows is visible
-./target/debug/phone serve --backend adb
+./target/debug/calli serve --backend adb
 ```
 
 - Port 15037 avoids colliding with Debian's own adb (5037).
 - Running `adb kill-server` with this variable set stops the Windows adb server.
 - Closing SSH closes the forward.
 - If another daemon (for example HFP) is already using the default socket, set
-  `CALLI_SOCKET=$XDG_RUNTIME_DIR/calli/adb.sock` for both `phone serve` and each
-  `phone` command.
+  `CALLI_SOCKET=$XDG_RUNTIME_DIR/calli/adb.sock` for both `calli serve` and each
+  `calli` command.
 
 For use over the network, enable wireless debugging on the device, or run
 `adb tcpip 5555` and `adb connect <device-ip>:5555`, then start the same way.
@@ -104,11 +104,11 @@ LAN or VPN.
 
 ```sh
 export CALLI_ADB=$PWD/scripts/fake-adb/adb
-./target/debug/phone serve --backend adb &
-./target/debug/phone dial --yes +81312345678   # becomes active after 1.5 s
-./target/debug/phone hangup
+./target/debug/calli serve --backend adb &
+./target/debug/calli dial --yes +81312345678   # becomes active after 1.5 s
+./target/debug/calli hangup
 scripts/fake-adb/adb ring 09011112222          # simulate an incoming call
-./target/debug/phone answer
+./target/debug/calli answer
 ```
 
 Automated tests: `cargo test -p calli-backend-adb` (requires python3, no device).

@@ -145,12 +145,12 @@ impl MockBackend {
 
     fn error_busy() -> BackendError {
         BackendError::new("busy", "another call is already in progress")
-            .with_hint("hang up the current call first: `phone hangup`")
+            .with_hint("hang up the current call first: `calli hangup`")
     }
 
     fn error_no_call() -> BackendError {
         BackendError::new("no_call", "there is no active call")
-            .with_hint("place a call with `phone dial <number>`")
+            .with_hint("place a call with `calli dial <number>`")
     }
 }
 
@@ -194,7 +194,7 @@ impl CallBackend for MockBackend {
         drop(slot);
         self.emit(BackendEvent::CallUpdated(call.clone()));
 
-        // Simulate the far end picking up so `phone watch` shows a useful
+        // Simulate the far end picking up so `calli watch` shows a useful
         // sequence without real hardware.
         let this = Arc::clone(&self.inner);
         let call_id = call.id.clone();
@@ -295,7 +295,7 @@ pub fn check_dtmf(digits: &str) -> Result<String, BackendError> {
             "invalid_dtmf",
             format!("`{digits}` is not a valid DTMF string"),
         )
-        .with_hint("use 1 to 64 of `0-9`, `*`, `#`, `A-D`, for example `phone dtmf 1#`"));
+        .with_hint("use 1 to 64 of `0-9`, `*`, `#`, `A-D`, for example `calli dtmf 1#`"));
     }
     Ok(digits)
 }
@@ -312,14 +312,14 @@ pub fn require_active(call: Option<CallInfo>) -> Result<CallInfo, BackendError> 
         )
         .with_hint("DTMF can only be sent once the call is answered")),
         None => Err(BackendError::new("no_call", "there is no active call")
-            .with_hint("place a call with `phone dial <number>`")),
+            .with_hint("place a call with `calli dial <number>`")),
     }
 }
 
 /// Remove common separators (spaces, `-`, `(`, `)`) and check the result
 /// with [`check_dial_number`].
 ///
-/// `phone dial 090-1234-5678` is accepted by the daemon, so backends that send
+/// `calli dial 090-1234-5678` is accepted by the daemon, so backends that send
 /// the number to the phone use this to get the plain dialable form.
 pub fn dialable_number(number: &str) -> Result<String, BackendError> {
     let plain: String = number

@@ -507,7 +507,7 @@ impl CallBackend for HfpBackend {
             if call.state != CallState::Ended {
                 return Err(
                     BackendError::new("busy", "another call is already in progress")
-                        .with_hint("hang up the current call first: `phone hangup`"),
+                        .with_hint("hang up the current call first: `calli hangup`"),
                 );
             }
         }
@@ -549,7 +549,7 @@ impl CallBackend for HfpBackend {
                     "dial_timeout",
                     "the phone accepted the dial command but no call appeared",
                 )
-                .with_hint("check the phone screen and `phone status`"));
+                .with_hint("check the phone screen and `calli status`"));
             }
             tokio::time::sleep(Duration::from_millis(100)).await;
         }
@@ -564,7 +564,7 @@ impl CallBackend for HfpBackend {
             .find(|call| call.state == CallState::Ringing)
             .ok_or_else(|| {
                 BackendError::new("no_incoming_call", "there is no ringing call").with_hint(
-                    "wait for the phone to ring; incoming calls appear via `phone watch`",
+                    "wait for the phone to ring; incoming calls appear via `calli watch`",
                 )
             })?;
 
@@ -600,7 +600,7 @@ impl CallBackend for HfpBackend {
         let calls = self.current_calls().await;
         let Some(last) = calls.last().cloned() else {
             return Err(BackendError::new("no_call", "there is no active call")
-                .with_hint("place a call with `phone dial <number>`"));
+                .with_hint("place a call with `calli dial <number>`"));
         };
 
         for call in &calls {

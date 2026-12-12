@@ -5,7 +5,7 @@
 //! call. When the browser already carries the audio, that creates a feedback
 //! loop (and mixes room noise into the call), which sounds like a noisy hall.
 //!
-//! `phone audio` removes those links while a call is active and re-checks
+//! `calli audio` removes those links while a call is active and re-checks
 //! periodically in case WirePlumber restores them.
 
 use anyhow::{Context, Result};

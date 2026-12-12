@@ -18,7 +18,7 @@ Windows browser
   │  http://127.0.0.1:8765/  (HTML + WebSocket)
   │  SSH tunnel -L 8765:127.0.0.1:8765
   ▼
-Debian: phone audio
+Debian: calli audio
   │  watches call state through phoned's watch
   │  runs pw-cat only while the call is active
   ├─ pw-cat --record ... --target bluez_input.*  ──▶ PCM to the browser
@@ -28,13 +28,13 @@ PipeWire HFP SCO nodes (activated by phoned --backend hfp --audio)
 ```
 
 `phoned` activates the HFP SCO transport, and PipeWire creates the
-`bluez_input.*` / `bluez_output.*` nodes. `phone audio` reads and writes those
+`bluez_input.*` / `bluez_output.*` nodes. `calli audio` reads and writes those
 nodes directly with `pw-cat`, so it does not depend on the PC's default
 speaker/microphone.
 
 `pw-cat` is started with `--raw`. Without it, the playback side tries to read a
 file header from stdin and blocks, never creating the PipeWire stream until the
-first PCM arrives (leaving the phone side silent). `phone audio` also writes
+first PCM arrives (leaving the phone side silent). `calli audio` also writes
 silence every 20 ms while no frames arrive from the browser, keeping the stream
 and links alive.
 
@@ -74,20 +74,20 @@ hfp: using org.pipewire.Telephony on the session bus (1 audio gateway(s))
 hfp: HFP call audio activation enabled
 ```
 
-`phone serve --backend hfp --audio` behaves the same way.
+`calli serve --backend hfp --audio` behaves the same way.
 
 ### 2. Debian: audio server
 
 In another terminal:
 
 ```sh
-./target/release/phone audio
+./target/release/calli audio
 ```
 
 It listens on `127.0.0.1:8765` by default. To change it:
 
 ```sh
-./target/release/phone audio --listen 127.0.0.1:9000
+./target/release/calli audio --listen 127.0.0.1:9000
 ```
 
 Startup log:
@@ -111,11 +111,11 @@ ssh -L 8765:127.0.0.1:8765 user@debian-host
 ```
 
 The left side of `-L` is the Windows port, the right side is the Debian address.
-If you changed `phone audio --listen`, change both.
+If you changed `calli audio --listen`, change both.
 
 ### 4. Windows: browser
 
-Open the URL printed by `phone audio` (including `#token=...`):
+Open the URL printed by `calli audio` (including `#token=...`):
 
 ```text
 http://127.0.0.1:8765/#token=3f9c0d...
@@ -126,10 +126,10 @@ http://127.0.0.1:8765/#token=3f9c0d...
 3. Dial from the Debian side
 
 ```sh
-./target/release/phone dial +819012345678 --yes
+./target/release/calli dial +819012345678 --yes
 ```
 
-When the call becomes `active`, `phone audio` logs something like:
+When the call becomes `active`, `calli audio` logs something like:
 
 ```text
 audio: recording from bluez_input.AA_BB_CC_DD_EE_FF.headset-audio-gateway
@@ -157,7 +157,7 @@ When using the browser, these two links cause:
 - room noise to reach the other party unchanged
 
 The result is noise often described as "standing in a station".
-While a call is active, `phone audio` automatically removes links between the
+While a call is active, `calli audio` automatically removes links between the
 SCO nodes and `alsa_*` devices (re-checking every 2 seconds). The log shows:
 
 ```text
@@ -167,7 +167,7 @@ audio: detached 2 local audio link(s); use --local-audio to keep them
 Pass `--local-audio` to also use the PC speakers/microphone at the same time:
 
 ```sh
-./target/release/phone audio --local-audio
+./target/release/calli audio --local-audio
 ```
 
 ## Audio format
@@ -201,7 +201,7 @@ compress, so watch bandwidth on WAN links.
 
 ## Automatic node detection
 
-`phone audio` finds the HFP SCO nodes with `pw-dump`. Node names
+`calli audio` finds the HFP SCO nodes with `pw-dump`. Node names
 `bluez_input` / `bluez_output` decide the direction first:
 
 - `bluez_input...` → the phone's microphone (capture)
@@ -212,7 +212,7 @@ compress, so watch bandwidth on WAN links.
 name is not `bluez_*`. Nodes containing `headset-audio-gateway` are preferred;
 A2DP `bluez_input` / `bluez_output` nodes are deprioritized.
 
-If nodes cannot be found during a call, `phone audio` lists the Bluetooth audio
+If nodes cannot be found during a call, `calli audio` lists the Bluetooth audio
 nodes it can see:
 
 ```text
@@ -225,7 +225,7 @@ With several phones connected, or unexpected names, specify the nodes manually
 
 ```sh
 # check node names with pw-dump during a call
-./target/release/phone audio \
+./target/release/calli audio \
   --capture-node bluez_input.AA_BB_CC_DD_EE_FF.0 \
   --playback-node bluez_output.AA_BB_CC_DD_EE_FF.1
 ```
@@ -266,7 +266,7 @@ wpctl status | sed -n '1,45p'
 pw-dump | grep -E 'node.name|media.class' | grep -i bluez
 ```
 
-SCO nodes may not exist immediately after `Activate`. `phone audio` retries
+SCO nodes may not exist immediately after `Activate`. `calli audio` retries
 every 500 ms.
 
 ### `failed to start pw-cat`
@@ -283,12 +283,12 @@ Check that `pipewire-bin` is installed.
 - Is the browser tab muted?
 - Is the page's "mute" enabled?
 - Is the volume slider at 0?
-- Is the call `active` (`phone status`)?
-- Did `phone audio` log `bridge started`?
+- Is the call `active` (`calli status`)?
+- Did `calli audio` log `bridge started`?
 
 During a call, run `pw-link -l | grep -A2 pw-cat` and check that the playback
 `pw-cat` has an input link to `bluez_output...`. If there is no link, or the
-playback `pw-cat` does not appear in `pw-cli ls Client`, an old `phone audio` is
+playback `pw-cat` does not appear in `pw-cli ls Client`, an old `calli audio` is
 running. Restart it with a binary that supports `--raw`.
 
 ### Audio only does not reach the phone
@@ -298,7 +298,7 @@ for a stdin header and never creates the stream.
 
 ### Call audio also comes out of the Debian speakers
 
-`phone audio` removes links between the SCO nodes and `alsa_*` during a call, so
+`calli audio` removes links between the SCO nodes and `alsa_*` during a call, so
 normally the PC stays silent. Audio is only local when `--local-audio` is set.
 If you want local audio but hear nothing, check `--local-audio`.
 
@@ -339,7 +339,7 @@ hostname.
 `scripts/fake-audio/` contains fake `pw-dump` / `pw-cat` scripts and a minimal
 WebSocket client. Without hardware or PipeWire SCO nodes you can verify:
 
-- `phone audio` serves the HTML page and upgrades `/ws`
+- `calli audio` serves the HTML page and upgrades `/ws`
 - the bridge starts on `active` and 640-byte PCM frames flow
 - browser-equivalent microphone PCM reaches the `pw-cat` playback side
 - the bridge stops when the call ends
@@ -353,12 +353,12 @@ export CALLI_AUDIO_TOKEN=test-token   # fixed token (random per start if unset)
 rm -f "$CALLI_SOCKET" "$CALLI_FAKE_PLAYBACK"
 
 ./target/debug/phoned --backend mock &
-./target/debug/phone audio --listen 127.0.0.1:18765 &
+./target/debug/calli audio --listen 127.0.0.1:18765 &
 sleep 1
-./target/debug/phone dial +819012345678 --yes
+./target/debug/calli dial +819012345678 --yes
 sleep 2
 python3 scripts/fake-audio/ws_client.py 18765 2
-./target/debug/phone hangup
+./target/debug/calli hangup
 ```
 
 See `scripts/fake-audio/README.md` for details. Real audio and hardware are
@@ -369,7 +369,7 @@ checked with the checklist below.
 When verifying on real hardware, add the result to the record table in
 `docs/PROGRESS.md`.
 
-- [ ] `phone audio` starts and `http://127.0.0.1:8765/` opens
+- [ ] `calli audio` starts and `http://127.0.0.1:8765/` opens
 - [ ] the browser can "Connect" and can be granted microphone permission
 - [ ] dialing until `active` logs `bridge started`
 - [ ] the other party's voice is heard on the Windows speakers/headset

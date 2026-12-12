@@ -5,7 +5,7 @@ Connects to /ws, reports text and binary messages, and sends one 640-byte
 microphone frame. No third-party Python packages are required.
 
 Usage: ws_client.py PORT [SECONDS] [TOKEN]
-The token defaults to $CALLI_AUDIO_TOKEN (the value given to `phone audio`).
+The token defaults to $CALLI_AUDIO_TOKEN (the value given to `calli audio`).
 """
 
 import base64

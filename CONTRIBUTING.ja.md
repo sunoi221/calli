@@ -58,7 +58,7 @@ cargo test
 
 ```sh
 cargo run -p phoned
-cargo run -p calli-phone-cli -- status
+cargo run -p calli-cli -- status
 ```
 
 ハードウェアなしで試せる偽サービス:
