@@ -95,6 +95,13 @@ Windows 側で SSH ポート転送を張ります（Windows 10/11 は OpenSSH �
 ssh -L 9765:127.0.0.1:9765 user@debian-host
 ```
 
+Linux 側で `calli audio` も動かす場合は、同じエンドポイントを指定して
+デーモンを監視できるようにします:
+
+```sh
+CALLI_SOCKET=tcp:127.0.0.1:9765 ./target/release/calli audio
+```
+
 CLI を転送先に向けます:
 
 ```powershell

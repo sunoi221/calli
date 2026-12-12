@@ -98,6 +98,13 @@ On Windows, forward that port over SSH (OpenSSH is standard on Windows 10/11):
 ssh -L 9765:127.0.0.1:9765 user@debian-host
 ```
 
+If you also run `calli audio` on the Linux side, give it the same endpoint so it
+can watch the daemon:
+
+```sh
+CALLI_SOCKET=tcp:127.0.0.1:9765 ./target/release/calli audio
+```
+
 Then point the CLI at the forwarded port:
 
 ```powershell
