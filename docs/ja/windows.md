@@ -188,6 +188,22 @@ calli status --json | ConvertFrom-Json
 PowerShell 7 や `chcp 65001` でも同じです。JSON 自体は壊れておらず、
 人間向けの OS メッセージだけが化けます。
 
+### `cannot bind tcp:127.0.0.1:9765: the address is already in use`
+
+他の何かがポートを保持しています。持ち主を調べて、残った `phoned` なのか
+無関係なプログラムなのかを判断してください:
+
+```powershell
+Get-NetTCPConnection -LocalPort 9765 -State Listen |
+  Select-Object LocalAddress, @{n='PID';e={$_.OwningProcess}},
+    @{n='Process';e={(Get-Process -Id $_.OwningProcess).ProcessName}}
+```
+
+`powershell` と表示された場合は、テストで作った `TcpListener` が残っています。
+それを作ったウィンドウで `$listener.Stop()` を実行するか、ウィンドウを閉じて
+ください。それ以外なら、そのプログラムを止めるか
+`--socket tcp:127.0.0.1:9766` で別のポートを使ってください。
+
 推奨は MSVC ターゲットです。意図的に GNU ターゲットを使う場合は、MinGW-w64 を
 入れて `stable-x86_64-pc-windows-gnu` を選択してください。
 

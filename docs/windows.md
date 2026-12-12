@@ -193,6 +193,22 @@ calli status --json | ConvertFrom-Json
 PowerShell 7 and `chcp 65001` behave the same way. Error fields themselves are
 still valid JSON; only the human-readable OS message is affected.
 
+### `cannot bind tcp:127.0.0.1:9765: the address is already in use`
+
+Something else holds the port. Find it and decide whether it is a leftover
+`phoned` or an unrelated program:
+
+```powershell
+Get-NetTCPConnection -LocalPort 9765 -State Listen |
+  Select-Object LocalAddress, @{n='PID';e={$_.OwningProcess}},
+    @{n='Process';e={(Get-Process -Id $_.OwningProcess).ProcessName}}
+```
+
+A `powershell` process means a `TcpListener` left over from a test: run
+`$listener.Stop()` in the window that created it, or close that window. For
+anything else, stop the program or pick another port with
+`--socket tcp:127.0.0.1:9766`.
+
 From another platform, the Windows build can be type-checked with:
 
 ```sh
