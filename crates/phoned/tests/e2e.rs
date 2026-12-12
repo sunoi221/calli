@@ -65,13 +65,22 @@ async fn send(endpoint: &Endpoint, id: u64, command: Command) -> Response {
     serde_json::from_str(response.trim()).expect("valid response")
 }
 
+/// Serialize the tests so the ephemeral port chosen for one test cannot be
+/// reused by the other before its daemon has bound it.
+fn test_lock() -> &'static tokio::sync::Mutex<()> {
+    static LOCK: std::sync::OnceLock<tokio::sync::Mutex<()>> = std::sync::OnceLock::new();
+    LOCK.get_or_init(|| tokio::sync::Mutex::new(()))
+}
+
 #[tokio::test]
 async fn mock_call_lifecycle() {
+    let _guard = test_lock().lock().await;
     run_mock_call_lifecycle(platform_endpoint()).await;
 }
 
 #[tokio::test]
 async fn mock_call_lifecycle_over_tcp() {
+    let _guard = test_lock().lock().await;
     run_mock_call_lifecycle(tcp_endpoint()).await;
 }
 
