@@ -18,6 +18,10 @@
 //! **Status: experimental.** Control is verified against an Android phone;
 //! audio routing still needs real-device verification. See
 //! `docs/hfp-verification.md`.
+//!
+//! **Linux only.** HFP relies on D-Bus and PipeWire/oFono. On Windows, use the
+//! `adb` backend or connect to a `phoned` running on Linux (see
+//! `docs/windows.md`).
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -136,7 +140,9 @@ impl HfpBackend {
         )
         .with_hint(
             "pair the phone over Bluetooth, enable its `Calls` profile, and \
-             run PipeWire/WirePlumber (or oFono). See docs/hfp-verification.md",
+             run PipeWire/WirePlumber (or oFono). The hfp backend is only \
+             available on Linux; on Windows use --backend adb, or run phoned on \
+             Linux and set CALLI_SOCKET=tcp:HOST:PORT (see docs/windows.md)",
         ))
     }
 
