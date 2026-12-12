@@ -1,35 +1,58 @@
-//! End-to-end test: daemon over a real Unix socket, mock backend, no hardware.
+//! End-to-end test: daemon over a real control endpoint, mock backend, no
+//! hardware. On Unix the default Unix socket path is exercised; a TCP endpoint
+//! (the Windows default) is always tested as well.
 
-use std::path::Path;
 use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
+#[cfg(unix)]
+use std::time::{SystemTime, UNIX_EPOCH};
 
-use calli_core::{CallBackend, Command, Event, MockBackend, Request, Response, ServerEvent};
+use calli_core::{
+    connect, CallBackend, Command, Endpoint, Event, MockBackend, Request, Response, ServerEvent,
+};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::net::UnixStream;
 
-fn unique_socket_path() -> std::path::PathBuf {
+#[cfg(unix)]
+fn unique_socket_endpoint() -> Endpoint {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    std::env::temp_dir()
+    let path = std::env::temp_dir()
         .join(format!("calli-e2e-{}-{nanos}", std::process::id()))
-        .join("phoned.sock")
+        .join("phoned.sock");
+    Endpoint::Unix(path)
 }
 
-async fn wait_for_socket(path: &Path) {
+fn tcp_endpoint() -> Endpoint {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind a free port");
+    let address = listener.local_addr().expect("local address");
+    drop(listener);
+    Endpoint::Tcp(address)
+}
+
+#[cfg(unix)]
+fn platform_endpoint() -> Endpoint {
+    unique_socket_endpoint()
+}
+
+#[cfg(not(unix))]
+fn platform_endpoint() -> Endpoint {
+    tcp_endpoint()
+}
+
+async fn wait_for_endpoint(endpoint: &Endpoint) {
     for _ in 0..100 {
-        if path.exists() {
+        if connect(endpoint).await.is_ok() {
             return;
         }
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
-    panic!("socket {} did not appear", path.display());
+    panic!("endpoint {endpoint} did not start accepting connections");
 }
 
-async fn send(socket: &Path, id: u64, command: Command) -> Response {
-    let stream = UnixStream::connect(socket).await.expect("connect");
+async fn send(endpoint: &Endpoint, id: u64, command: Command) -> Response {
+    let stream = connect(endpoint).await.expect("connect");
     let mut reader = BufReader::new(stream);
     let request = Request { id, command };
     let mut line = serde_json::to_string(&request).unwrap();
@@ -44,19 +67,27 @@ async fn send(socket: &Path, id: u64, command: Command) -> Response {
 
 #[tokio::test]
 async fn mock_call_lifecycle() {
-    let socket = unique_socket_path();
+    run_mock_call_lifecycle(platform_endpoint()).await;
+}
+
+#[tokio::test]
+async fn mock_call_lifecycle_over_tcp() {
+    run_mock_call_lifecycle(tcp_endpoint()).await;
+}
+
+async fn run_mock_call_lifecycle(endpoint: Endpoint) {
     let backend: Arc<dyn CallBackend> = Arc::new(MockBackend::new());
-    let server_socket = socket.clone();
-    let server = tokio::spawn(async move { phoned::serve(server_socket, backend).await });
+    let server_endpoint = endpoint.clone();
+    let server = tokio::spawn(async move { phoned::serve(server_endpoint, backend).await });
 
-    wait_for_socket(&socket).await;
+    wait_for_endpoint(&endpoint).await;
 
-    let status = send(&socket, 1, Command::Status).await;
+    let status = send(&endpoint, 1, Command::Status).await;
     assert!(status.ok, "status failed: {status:?}");
     assert_eq!(status.data.unwrap()["backend"], "mock");
 
     let dial = send(
-        &socket,
+        &endpoint,
         2,
         Command::Dial {
             number: "+819012345678".into(),
@@ -70,7 +101,7 @@ async fn mock_call_lifecycle() {
 
     // Only one call at a time.
     let busy = send(
-        &socket,
+        &endpoint,
         3,
         Command::Dial {
             number: "0312345678".into(),
@@ -82,7 +113,7 @@ async fn mock_call_lifecycle() {
 
     // DTMF: invalid tones are rejected; the mock call is still dialing.
     let bad = send(
-        &socket,
+        &endpoint,
         30,
         Command::Dtmf {
             digits: "1;ATH".into(),
@@ -90,11 +121,11 @@ async fn mock_call_lifecycle() {
     )
     .await;
     assert_eq!(bad.error.unwrap().code, "invalid_dtmf");
-    let early = send(&socket, 31, Command::Dtmf { digits: "1".into() }).await;
+    let early = send(&endpoint, 31, Command::Dtmf { digits: "1".into() }).await;
     assert_eq!(early.error.unwrap().code, "not_active");
 
     // Watch must receive a pushed event when the call ends.
-    let watch_stream = UnixStream::connect(&socket).await.unwrap();
+    let watch_stream = connect(&endpoint).await.unwrap();
     let mut watch_reader = BufReader::new(watch_stream);
     let watch_req = serde_json::to_string(&Request {
         id: 4,
@@ -112,7 +143,7 @@ async fn mock_call_lifecycle() {
     let ack: Response = serde_json::from_str(ack.trim()).unwrap();
     assert!(ack.ok);
 
-    let hangup = send(&socket, 5, Command::Hangup).await;
+    let hangup = send(&endpoint, 5, Command::Hangup).await;
     assert!(hangup.ok, "hangup failed: {hangup:?}");
     assert_eq!(hangup.data.unwrap()["call"]["state"], "ended");
 
@@ -130,10 +161,12 @@ async fn mock_call_lifecycle() {
         other => panic!("expected call_ended, got {other:?}"),
     }
 
-    let calls = send(&socket, 6, Command::Calls).await;
+    let calls = send(&endpoint, 6, Command::Calls).await;
     assert!(calls.ok);
     assert_eq!(calls.data.unwrap()["calls"].as_array().unwrap().len(), 0);
 
     server.abort();
-    let _ = std::fs::remove_dir_all(socket.parent().unwrap());
+    if let Some(path) = endpoint.unix_path() {
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
 }

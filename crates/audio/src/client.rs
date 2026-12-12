@@ -1,13 +1,14 @@
 //! Watching `phoned` for the call state that drives the audio bridge.
 
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
-use calli_core::{CallInfo, CallState, Command, Event, Request, Response, ServerEvent, StatusInfo};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::net::UnixStream;
+use calli_core::{
+    connect as connect_endpoint, BoxStream, CallInfo, CallState, Command, Endpoint, Event, Request,
+    Response, ServerEvent, StatusInfo,
+};
+use tokio::io::{split, AsyncBufReadExt, AsyncWriteExt, BufReader, ReadHalf, WriteHalf};
 use tokio::sync::watch;
 
 use crate::server::State;
@@ -16,10 +17,10 @@ use crate::server::State;
 ///
 /// The loop reconnects forever: `calli audio` is expected to outlive daemon
 /// restarts and calls.
-pub async fn watch_calls(socket: PathBuf, active: watch::Sender<bool>, state: Arc<State>) {
+pub async fn watch_calls(endpoint: Endpoint, active: watch::Sender<bool>, state: Arc<State>) {
     let mut warned = false;
     loop {
-        match watch_once(&socket, &active, &state).await {
+        match watch_once(&endpoint, &active, &state).await {
             Ok(()) => {}
             Err(error) => {
                 if !warned {
@@ -35,11 +36,15 @@ pub async fn watch_calls(socket: PathBuf, active: watch::Sender<bool>, state: Ar
     }
 }
 
-async fn watch_once(socket: &PathBuf, active: &watch::Sender<bool>, state: &State) -> Result<()> {
-    let stream = UnixStream::connect(socket)
+async fn watch_once(
+    endpoint: &Endpoint,
+    active: &watch::Sender<bool>,
+    state: &State,
+) -> Result<()> {
+    let stream = connect_endpoint(endpoint)
         .await
-        .with_context(|| format!("cannot connect to {}", socket.display()))?;
-    let (read_half, mut write_half) = stream.into_split();
+        .with_context(|| format!("cannot connect to {endpoint}"))?;
+    let (read_half, mut write_half) = split(stream);
     let mut lines = BufReader::new(read_half).lines();
 
     send(&mut write_half, 1, Command::Status).await?;
@@ -78,11 +83,7 @@ async fn watch_once(socket: &PathBuf, active: &watch::Sender<bool>, state: &Stat
     }
 }
 
-async fn send(
-    write_half: &mut tokio::net::unix::OwnedWriteHalf,
-    id: u64,
-    command: Command,
-) -> Result<()> {
+async fn send(write_half: &mut WriteHalf<BoxStream>, id: u64, command: Command) -> Result<()> {
     let mut line = serde_json::to_vec(&Request { id, command })
         .context("failed to encode request for phoned")?;
     line.push(b'\n');
@@ -95,7 +96,7 @@ async fn send(
 }
 
 async fn read_response(
-    lines: &mut tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
+    lines: &mut tokio::io::Lines<BufReader<ReadHalf<BoxStream>>>,
 ) -> Result<Response> {
     let line = lines
         .next_line()

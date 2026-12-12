@@ -3,7 +3,6 @@
 use std::collections::HashMap;
 use std::io::Read;
 use std::net::SocketAddr;
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
@@ -15,6 +14,7 @@ use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use axum::Router;
+use calli_core::Endpoint;
 use tokio::net::TcpListener;
 use tokio::sync::{broadcast, mpsc, watch, Mutex};
 
@@ -27,8 +27,8 @@ use crate::BYTES_PER_FRAME;
 pub struct AudioConfig {
     /// Address to listen on. Keep this on localhost and use an SSH tunnel.
     pub listen: SocketAddr,
-    /// Control socket of the running `phoned`.
-    pub socket: PathBuf,
+    /// Control endpoint of the running `phoned`.
+    pub endpoint: Endpoint,
     /// Override the PipeWire source node name.
     pub capture_node: Option<String>,
     /// Override the PipeWire sink node name.
@@ -113,7 +113,7 @@ pub async fn run(config: AudioConfig) -> Result<()> {
 
     let (active_tx, active_rx) = watch::channel(false);
     tokio::spawn(client::watch_calls(
-        config.socket.clone(),
+        config.endpoint.clone(),
         active_tx,
         Arc::clone(&state),
     ));
