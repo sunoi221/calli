@@ -150,8 +150,11 @@ MCP と CLI を同じプロジェクトへ統合するかは**未定**です。�
 | 2026-12-11 | Linux (x86_64) | `calli dtmf` を mock / 偽モデム / 偽 adb / 偽 PipeWire Telephony で | mock・modem (`AT+VTS` 1/2/#)・hfp (`SendTones 5#`) で送信を確認、adb は `not_supported`、不正文字と未応答時はエラー（実機なし） |
 | 2026-12-12 | Linux (x86_64), Rust 1.100.1 | Windows ターゲット `x86_64-pc-windows-gnu` で `cargo check --workspace`、`cargo clippy --workspace --all-targets -- -D warnings` | OK（型チェックのみ。Windows 実機では未実行） |
 | 2026-12-12 | Linux (x86_64) | `phoned --socket tcp:127.0.0.1:19765` + TCP 経由の `calli`（mock バックエンド） | `status` / `dial` → `dialing` / `hangup` → `ended` が動作。二重起動プローブが稼働中バックエンドを表示（実機なし） |
-| 2026-12-13 | Windows (x86_64-pc-windows-msvc) + Android 端末（adb） | Windows 実機での `phoned.exe` / `calli.exe` | MSVC ビルドツール導入後にビルド成功。既定の `tcp:127.0.0.1:9765` 経由で `status` / `devices` / `dial` / `hangup` が実機で動作 |
-| 2026-12-13 | Windows (x86_64-pc-windows-msvc) | Windows 実機での `cargo test --workspace` | プラットフォーム依存の不具合を 2 件発見し修正: audio のトークン生成が `/dev/urandom` 前提だった点、`fake_adb` が POSIX の Python スクリプトを実行しようとしていた点（Windows では ignored）。TCP 経由の modem、着信、`dtmf`、`watch`、`CALLI_SOCKET`、二重起動は Windows で未確認 |
+| 2026-12-13 | Windows 10 (x86_64-pc-windows-msvc), Rust 1.100.1 + Android 端末（adb） | Windows 実機での `phoned.exe` / `calli.exe` | MSVC ビルドツール導入後にビルド成功。既定の `tcp:127.0.0.1:9765` 経由で `status` / `devices` / `dial` / `hangup` が実機で動作 |
+| 2026-12-13 | Windows 10 (x86_64-pc-windows-msvc), Rust 1.100.1 | Windows 実機での `cargo test --workspace` | プラットフォーム依存の不具合を 2 件発見し修正: audio のトークン生成が `/dev/urandom` 前提だった点、`fake_adb` が POSIX の Python スクリプトを実行しようとしていた点（Windows では ignored） |
+| 2026-12-13 | Windows 10 (x86_64-pc-windows-msvc), Rust 1.100.1 | mock バックエンド: 既定エンドポイント、`watch`、`dtmf`、`--json`、`CALLI_SOCKET` / `--socket`、ループバック限定、Ctrl-C 再起動 | `status` / `calls` / `devices` / `dial` / `dtmf` / `hangup` / `watch` が動作。`--socket` が `CALLI_SOCKET` より優先。待ち受けは `127.0.0.1:9765` のみ。Ctrl-C で正常終了し同じポートを再使用できる。停止中のデーモンには終了コード 3、`--json` は `{"ok": false, "error": {"code": "connect_failed", ...}}` を返す。`calli serve` と `phone` エイリアスも `phoned` と同じバックエンドを返す |
+| 2026-12-13 | Windows 10 (x86_64-pc-windows-msvc), Rust 1.100.1 | 同じエンドポイントへの二重起動 | `another phoned is already running on tcp:127.0.0.1:9765 (backend: mock)`。他プログラムがポートを使用中のケースは再確認が必要 |
+
 
 **実機は Android (Android 10 端末) との HFP 接続と発信・切断まで確認済みです。着信・応答はまだ確認していません。**
 着信を確認したら `docs/ja/hfp-verification.md` の記録表も更新してください。
