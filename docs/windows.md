@@ -41,17 +41,24 @@ In priority order:
 `tcp:HOST:PORT` is accepted on every platform. A Unix socket path remains the
 default on Linux.
 
+Both `calli` and `phoned` read `CALLI_SOCKET`, so set it once and they agree:
+
 ```powershell
 # PowerShell
 $env:CALLI_SOCKET = "tcp:127.0.0.1:9765"
-calli status
+phoned --backend mock      # listens on 9765
+calli status               # connects to 9765
 ```
 
 ```bat
 :: cmd.exe
 set CALLI_SOCKET=tcp:127.0.0.1:9765
+phoned --backend mock
 calli status
 ```
+
+If the daemon logs a different port than the CLI tries, check this variable
+first: `--socket` beats `CALLI_SOCKET`, and `CALLI_SOCKET` beats the default.
 
 ## Run everything on Windows
 
@@ -170,6 +177,21 @@ build failed; fix the linker first.
 
 The MSVC target is the recommended setup. If you intentionally use the GNU
 target, install MinGW-w64 and select `stable-x86_64-pc-windows-gnu` instead.
+
+### Mojibake in piped output
+
+`calli` writes UTF-8. Windows PowerShell 5.1 decodes a native program's output
+with the console code page (for example CP932), so a localized Windows error
+such as "対象のコンピューターによって拒否されたため…" shows up as garbage when
+you pipe the output:
+
+```powershell
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+calli status --json | ConvertFrom-Json
+```
+
+PowerShell 7 and `chcp 65001` behave the same way. Error fields themselves are
+still valid JSON; only the human-readable OS message is affected.
 
 From another platform, the Windows build can be type-checked with:
 

@@ -39,17 +39,25 @@ Windows のブラウザから開けます。手順は
 `tcp:HOST:PORT` はどのプラットフォームでも使えます。Linux のデフォルトは
 引き続き Unix ソケットです。
 
+`calli` と `phoned` の両方が `CALLI_SOCKET` を読むので、一度設定すれば
+同じエンドポイントを使います:
+
 ```powershell
 # PowerShell
 $env:CALLI_SOCKET = "tcp:127.0.0.1:9765"
-calli status
+phoned --backend mock      # 9765 で待ち受け
+calli status               # 9765 に接続
 ```
 
 ```bat
 :: cmd.exe
 set CALLI_SOCKET=tcp:127.0.0.1:9765
+phoned --backend mock
 calli status
 ```
+
+デーモンが表示したポートと CLI が接続するポートが違う場合は、まずこの環境変数を
+確認してください。優先順位は `--socket` > `CALLI_SOCKET` > デフォルトです。
 
 ## Windows だけで動かす
 
@@ -164,6 +172,21 @@ MSVC ビルドツールがないか、現在のターミナルからまだ見え
 Build Tools を入れてターミナルを開き直してください。この後に
 `phoned.exe` が見つからないと表示される場合も、ビルドが失敗した結果なので、
 まずリンカーを直してください。
+
+### パイプ経由の出力が文字化けする
+
+`calli` は UTF-8 で出力します。Windows PowerShell 5.1 はネイティブプログラムの
+出力をコンソールのコードページ（例: CP932）で解釈するため、
+「対象のコンピューターによって拒否されたため…」のような OS のエラーメッセージが
+パイプ経由で文字化けします:
+
+```powershell
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+calli status --json | ConvertFrom-Json
+```
+
+PowerShell 7 や `chcp 65001` でも同じです。JSON 自体は壊れておらず、
+人間向けの OS メッセージだけが化けます。
 
 推奨は MSVC ターゲットです。意図的に GNU ターゲットを使う場合は、MinGW-w64 を
 入れて `stable-x86_64-pc-windows-gnu` を選択してください。
