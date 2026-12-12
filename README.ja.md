@@ -58,6 +58,12 @@ cargo build --release
 .\target\release\calli.exe dial +819012345678 --yes
 ```
 
+> Windows のビルドには MSVC の C++ ビルドツール (`link.exe`) が必要です。
+> `cargo build` で `linker link.exe not found` と出る場合は、Visual Studio
+> Build Tools の「C++ によるデスクトップ開発」をインストールし、ターミナルを
+> 開き直してください。詳細は
+> [`docs/ja/windows.md`](docs/ja/windows.md#ビルドと確認)。
+
 - `mock` と `adb`（`adb.exe` が `PATH` にある場合）は Windows 単体で動きます。
 - `modem` は `tcp:HOST:PORT` 経由で使えます。Windows の COM ポートは未対応です。
 - `hfp` と `calli audio` は Linux 専用です（D-Bus、PipeWire、`pw-cat`）。

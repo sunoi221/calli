@@ -62,6 +62,11 @@ cargo build --release
 .\target\release\calli.exe dial +819012345678 --yes
 ```
 
+> Building on Windows needs the MSVC C++ build tools (`link.exe`). If
+> `cargo build` reports `linker link.exe not found`, install Visual Studio
+> Build Tools with "Desktop development with C++" and reopen the terminal.
+> See [`docs/windows.md`](docs/windows.md#building-and-checking).
+
 - `mock` and `adb` (with `adb.exe` in `PATH`) work locally on Windows.
 - `modem` works over `tcp:HOST:PORT`; Windows COM ports are not supported yet.
 - `hfp` and `calli audio` are Linux-only (D-Bus, PipeWire, `pw-cat`). To use

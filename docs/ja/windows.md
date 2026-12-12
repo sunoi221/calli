@@ -121,12 +121,37 @@ VPN や信頼できる LAN なら SSH を省き、`phoned` を VPN アドレス�
 
 ## ビルドと確認
 
-MSVC ツールチェーンの Rust を入れて実行します:
+### 前提: MSVC ビルドツール
+
+Rust の Windows デフォルトターゲット (`x86_64-pc-windows-msvc`) には Microsoft
+C++ ビルドツールが必要です。Rust や VS Code を入れただけでは足りません。
+[Visual Studio 2022 Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)
+をインストールし、**C++ によるデスクトップ開発**（Windows 10/11 SDK を含む）を
+選択してください。
+
+winget を使う場合:
 
 ```powershell
+winget install --id Microsoft.VisualStudio.2022.BuildTools --exact --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+```
+
+インストール後は**新しい** PowerShell を開いて確認します:
+
+```powershell
+rustup show          # x86_64-pc-windows-msvc と表示される
 cargo build --release
 cargo test --workspace
 ```
+
+### `error: linker link.exe not found`
+
+MSVC ビルドツールがないか、現在のターミナルからまだ見えていません。上記の
+Build Tools を入れてターミナルを開き直してください。この後に
+`phoned.exe` が見つからないと表示される場合も、ビルドが失敗した結果なので、
+まずリンカーを直してください。
+
+推奨は MSVC ターゲットです。意図的に GNU ターゲットを使う場合は、MinGW-w64 を
+入れて `stable-x86_64-pc-windows-gnu` を選択してください。
 
 別のプラットフォームから Windows 向けの型チェックだけ行う場合:
 

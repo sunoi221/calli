@@ -125,12 +125,36 @@ Pairing, authentication, and an encrypted remote control plane are future work
 
 ## Building and checking
 
-Install Rust with the MSVC toolchain and run:
+### Prerequisites: MSVC build tools
+
+Rust's default Windows target (`x86_64-pc-windows-msvc`) needs the Microsoft
+C++ build tools. Installing Rust or VS Code alone is not enough. Install
+[Visual Studio 2022 Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)
+and select **Desktop development with C++** (including the Windows 10/11 SDK).
+
+Or install it with winget:
 
 ```powershell
+winget install --id Microsoft.VisualStudio.2022.BuildTools --exact --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+```
+
+Then open a **new** PowerShell window and run:
+
+```powershell
+rustup show          # should show x86_64-pc-windows-msvc
 cargo build --release
 cargo test --workspace
 ```
+
+### `error: linker link.exe not found`
+
+This means the MSVC build tools are missing, or the current terminal cannot see
+them yet. Install Build Tools as described above and reopen the terminal. If
+`phoned.exe` is then reported as not found, that is only because the earlier
+build failed; fix the linker first.
+
+The MSVC target is the recommended setup. If you intentionally use the GNU
+target, install MinGW-w64 and select `stable-x86_64-pc-windows-gnu` instead.
 
 From another platform, the Windows build can be type-checked with:
 
