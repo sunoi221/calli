@@ -1,0 +1,140 @@
+# Windows
+
+**English** | [日本語](ja/windows.md)
+
+The calli control commands work on Windows. `phoned` and the `calli` CLI use
+the same NDJSON control protocol as on Linux; only the transport differs. On
+Windows the default control endpoint is `tcp:127.0.0.1:9765` instead of a Unix
+domain socket.
+
+> **Verification status**
+> The workspace type-checks and passes clippy for
+> `x86_64-pc-windows-gnu`, and the TCP transport is covered by the end-to-end
+> test. The binaries have not yet been run on a real Windows machine in this
+> repository's verification record. Please report what works on your machine.
+
+## What works on Windows
+
+| Feature | Windows |
+|---|---|
+| `calli status` / `devices` / `calls` / `dial` / `answer` / `hangup` / `dtmf` / `watch` | yes |
+| `phoned` with `--backend mock` | yes |
+| `phoned` with `--backend adb` | yes, with `adb.exe` in `PATH` |
+| `phoned` with `--backend modem --modem-port tcp:HOST:PORT` | yes |
+| `phoned` with `--backend modem --modem-port COM3` | not yet (serial `stty` setup is POSIX only) |
+| `phoned` with `--backend hfp` | no (needs Linux D-Bus + PipeWire/oFono) |
+| `calli audio` | no (uses `pw-cat` and PipeWire; run it on Linux) |
+
+The Windows browser can still listen to a call: run `calli audio` on Linux and
+open the printed URL through an SSH tunnel, as described in
+[network-audio.md](network-audio.md).
+
+## Endpoint
+
+In priority order:
+
+1. `--socket <endpoint>` or the `CALLI_SOCKET` environment variable
+2. On Windows: `tcp:127.0.0.1:9765`
+3. On Unix: `$XDG_RUNTIME_DIR/calli/phoned.sock`, then
+   `/tmp/calli-<uid>/phoned.sock`
+
+`tcp:HOST:PORT` is accepted on every platform. A Unix socket path remains the
+default on Linux.
+
+```powershell
+# PowerShell
+$env:CALLI_SOCKET = "tcp:127.0.0.1:9765"
+calli status
+```
+
+```bat
+:: cmd.exe
+set CALLI_SOCKET=tcp:127.0.0.1:9765
+calli status
+```
+
+## Run everything on Windows
+
+`adb` is the most useful backend here: control works over USB or wireless
+debugging without installing an app on the phone, and `adb.exe` already runs on
+Windows.
+
+```powershell
+cargo build --release
+
+# terminal 1
+.\target\release\phoned.exe --backend adb
+
+# terminal 2
+.\target\release\calli.exe status
+.\target\release\calli.exe devices
+.\target\release\calli.exe dial +819012345678 --yes
+.\target\release\calli.exe hangup
+```
+
+Use `--adb-serial <serial>` (or `CALLI_ADB`) to select a phone when several are
+connected. The modem backend also works if the modem is reachable over TCP:
+
+```powershell
+.\target\release\phoned.exe --backend modem --modem-port tcp:127.0.0.1:7777
+```
+
+## Use a Linux `phoned` from Windows
+
+This is the way to keep the `hfp` backend (Bluetooth) and `calli audio` while
+operating them from Windows.
+
+On Linux, make `phoned` listen on a loopback TCP port:
+
+```sh
+./target/release/phoned --backend hfp --audio --socket tcp:127.0.0.1:9765
+# or
+./target/release/calli serve --backend hfp --audio --socket tcp:127.0.0.1:9765
+```
+
+On Windows, forward that port over SSH (OpenSSH is standard on Windows 10/11):
+
+```powershell
+ssh -L 9765:127.0.0.1:9765 user@debian-host
+```
+
+Then point the CLI at the forwarded port:
+
+```powershell
+$env:CALLI_SOCKET = "tcp:127.0.0.1:9765"
+.\target\release\calli.exe status
+.\target\release\calli.exe watch
+```
+
+On a VPN or trusted LAN you can skip SSH and bind `phoned` to the VPN address,
+for example `--socket tcp:192.0.2.10:9765`, then use
+`calli --socket tcp:192.0.2.10:9765 status` from Windows.
+
+## Security
+
+The control protocol has **no authentication and no encryption yet**. Anyone
+who can reach the TCP port can dial, answer, and hang up. Therefore:
+
+- the Windows default binds to `127.0.0.1` only;
+- `phoned` prints a warning when the TCP endpoint is not loopback;
+- prefer loopback plus an SSH tunnel, or a VPN with a firewall;
+- do not expose port 9765 to the internet.
+
+Pairing, authentication, and an encrypted remote control plane are future work
+(see the roadmap in the README).
+
+## Building and checking
+
+Install Rust with the MSVC toolchain and run:
+
+```powershell
+cargo build --release
+cargo test --workspace
+```
+
+From another platform, the Windows build can be type-checked with:
+
+```sh
+rustup target add x86_64-pc-windows-gnu
+cargo check --workspace --target x86_64-pc-windows-gnu
+```

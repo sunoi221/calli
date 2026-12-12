@@ -19,7 +19,7 @@ and any other app or AI agent.
 ## Architecture
 
 ```
-calli CLI ──JSON/Unix socket──▶ phoned (daemon) ──▶ CallBackend
+calli CLI ──JSON/Unix socket or TCP──▶ phoned (daemon) ──▶ CallBackend
                                                     ├─ mock    (implemented)
                                                     ├─ hfp     (Bluetooth, experimental)
                                                     ├─ adb     (Android over adb, control only, experimental)
@@ -40,6 +40,7 @@ browser ──WebSocket/SSH tunnel──▶ calli audio ──pw-cat──▶ HF
 - `docs/hfp-verification.md`: manual HFP verification procedure
 - `docs/network-audio.md`: network audio usage and design
 - `docs/backend-adb.md` / `docs/backend-modem.md`: adb / modem backends
+- `docs/windows.md`: Windows CLI / daemon and TCP control endpoint
 - `docs/PROGRESS.md`: progress and next steps
 
 ## Build
@@ -47,6 +48,35 @@ browser ──WebSocket/SSH tunnel──▶ calli audio ──pw-cat──▶ HF
 ```sh
 cargo build
 ```
+
+## Windows
+
+The control commands work on Windows. The CLI and daemon use the same NDJSON
+protocol; on Windows the control endpoint defaults to `tcp:127.0.0.1:9765`
+instead of a Unix socket.
+
+```powershell
+cargo build --release
+.\target\release\phoned.exe --backend adb
+.\target\release\calli.exe status
+.\target\release\calli.exe dial +819012345678 --yes
+```
+
+- `mock` and `adb` (with `adb.exe` in `PATH`) work locally on Windows.
+- `modem` works over `tcp:HOST:PORT`; Windows COM ports are not supported yet.
+- `hfp` and `calli audio` are Linux-only (D-Bus, PipeWire, `pw-cat`). To use
+  them from Windows, run `phoned` on Linux with `--socket tcp:127.0.0.1:9765`
+  and forward the port over SSH:
+
+  ```powershell
+  ssh -L 9765:127.0.0.1:9765 user@debian-host
+  $env:CALLI_SOCKET = "tcp:127.0.0.1:9765"
+  .\target\release\calli.exe status
+  ```
+
+The control protocol has no authentication yet, so keep TCP on loopback or use a
+VPN/SSH tunnel. Details, security notes and verification status:
+[`docs/windows.md`](docs/windows.md).
 
 ## Quick start (mock)
 
@@ -230,15 +260,18 @@ A fake `adb` (`scripts/fake-adb/adb`) and a fake modem
 (`scripts/fake-modem.py`) let you try both without hardware. See
 `docs/backend-adb.md` and `docs/backend-modem.md`.
 
-## Socket location
+## Control endpoint
 
 In priority order:
 
-1. `--socket <path>` or the `CALLI_SOCKET` environment variable
-2. `$XDG_RUNTIME_DIR/calli/phoned.sock`
-3. `/tmp/calli-<uid>/phoned.sock`
+1. `--socket <endpoint>` or the `CALLI_SOCKET` environment variable
+2. On Windows: `tcp:127.0.0.1:9765`
+3. On Unix: `$XDG_RUNTIME_DIR/calli/phoned.sock`, then
+   `/tmp/calli-<uid>/phoned.sock`
 
-The socket directory is created with mode `0700` and the socket with `0600`.
+A Unix socket path is still the Linux default. `tcp:HOST:PORT` is accepted on
+every platform. On Unix the socket directory is created with mode `0700` and the
+socket with `0600`.
 
 ## Caveats
 
@@ -252,6 +285,8 @@ The socket directory is created with mode `0700` and the socket with `0600`.
   hang-up. Incoming calls and answering are still unverified. Local audio
   routing with `--audio` is also under verification. See `docs/PROGRESS.md`
   and `docs/hfp-verification.md`.
+- On Windows, `hfp` and `calli audio` are not available; use `adb`/`modem` or
+  connect to a `phoned` running on Linux. See `docs/windows.md`.
 
 ## Adapters (separate projects)
 

@@ -23,9 +23,9 @@ iOS ネイティブのバックエンドは OS の API 制限により実装で�
 ## できていること
 
 - [x] Cargo workspace 構成 (`core`, `backend-hfp`, `backend-adb`, `backend-modem`, `audio`, `phoned`, `calli-cli`)
-- [x] 制御プロトコル v2 (NDJSON over Unix socket) と型定義
+- [x] 制御プロトコル v2 (NDJSON over Unix socket / TCP) と型定義
 - [x] `phoned` デーモン
-  - [x] Unix ソケット待ち受け (ディレクトリ 0700 / ソケット 0600)
+  - [x] Unix ソケット待ち受け (ディレクトリ 0700 / ソケット 0600) と TCP 待ち受け
   - [x] 複数クライアント、1 接続 1 タスク
   - [x] `watch` によるイベント配信 (`seq` 付き)
   - [x] 二重起動・古いソケットの検出
@@ -58,6 +58,13 @@ iOS ネイティブのバックエンドは OS の API 制限により実装で�
   - [x] `serve --backend mock|hfp|adb|modem` / `status` / `devices` / `calls` / `dial` / `answer` / `hangup` / `watch` / `audio`
   - [x] `--json` 出力
   - [x] 発信前の確認プロンプト (非対話時は `--yes` 必須)
+- [x] 制御プレーンの Windows 対応 (`docs/ja/windows.md`)
+  - [x] `calli` / `phoned` が `x86_64-pc-windows-gnu` で型チェックと clippy を通過
+  - [x] 全プラットフォームで `tcp:HOST:PORT` の制御エンドポイントに対応。
+    Windows のデフォルトは `tcp:127.0.0.1:9765`
+  - [x] `--socket` / `CALLI_SOCKET` で TCP エンドポイントを指定可能
+  - [x] mock / adb / TCP 経由の modem は Windows で動作。hfp / `calli audio`
+    は Linux 専用のまま
 - [x] `calli-audio` (ネットワーク音声 MVP)
   - [x] `calli audio` が `127.0.0.1:8765` で HTML + WebSocket を配信
   - [x] 16 kHz mono s16le / 20ms フレームの双方向 PCM
@@ -95,6 +102,10 @@ MCP と CLI を同じプロジェクトへ統合するかは**未定**です。�
 - [ ] `backend-adb` の実機での切断の確実な確認（相手が応答した通話を CLI から切る）
 - [ ] `backend-adb` の実機での着信検出・応答（2 台目の番号が必要）
 - [ ] `backend-modem` の実機確認と通話音声（USB Audio / PCM）
+- [ ] Windows 実機での `calli.exe` / `phoned.exe` の実行確認
+      （現状はクロスターゲットの型チェックと Linux 上の TCP 経路のみ）
+- [ ] `backend-modem` の Windows シリアル `COM` ポート対応（TCP は可）
+- [ ] ループバック以外の TCP 制御エンドポイント向けの認証
 - [x] HFP 音声トランスポートの `Activate` (`--audio`) 実装
 - [ ] HFP 音声の実機ルーティング確認（PC のスピーカー/マイク）
 - [x] 通話音声のネットワーク転送 MVP (WebSocket + 16 kHz mono PCM + `pw-cat`)
@@ -137,6 +148,8 @@ MCP と CLI を同じプロジェクトへ統合するかは**未定**です。�
 | 2026-12-11 | Linux (x86_64) | `calli serve --backend modem` + `scripts/fake-modem.py` (TCP) | `devices` / 発信 / 切断 / 着信 → 応答 / 相手切断 (`NO CARRIER`) → `ended` が動作（実機なし） |
 | 2026-12-11 | Debian 13 + Android 10 端末（Windows に USB、`ssh -R 15037:127.0.0.1:5037` で adb を転送） | `calli serve --backend adb` 実機 | `devices` で Android 10 端末 を検出。`dumpsys` の形式が想定どおり（テストに追加）。`dial` で発信、`ringing` → `active` → `ended` を検出。切断は「おそらく OK」。手で発信した通話が `incoming` と出る不具合を修正。着信は未テスト |
 | 2026-12-11 | Linux (x86_64) | `calli dtmf` を mock / 偽モデム / 偽 adb / 偽 PipeWire Telephony で | mock・modem (`AT+VTS` 1/2/#)・hfp (`SendTones 5#`) で送信を確認、adb は `not_supported`、不正文字と未応答時はエラー（実機なし） |
+| 2026-12-12 | Linux (x86_64), Rust 1.100.1 | Windows ターゲット `x86_64-pc-windows-gnu` で `cargo check --workspace`、`cargo clippy --workspace --all-targets -- -D warnings` | OK（型チェックのみ。Windows 実機では未実行） |
+| 2026-12-12 | Linux (x86_64) | `phoned --socket tcp:127.0.0.1:19765` + TCP 経由の `calli`（mock バックエンド） | `status` / `dial` → `dialing` / `hangup` → `ended` が動作。二重起動プローブが稼働中バックエンドを表示（実機なし） |
 
 **実機は Android (Android 10 端末) との HFP 接続と発信・切断まで確認済みです。着信・応答はまだ確認していません。**
 着信を確認したら `docs/ja/hfp-verification.md` の記録表も更新してください。
@@ -168,6 +181,8 @@ MCP と CLI を同じプロジェクトへ統合するかは**未定**です。�
 - `calli audio` は 1 クライアントのみ、認証は起動ごとのトークンのみ、PCM 非圧縮（片方向 約 256 kbit/s）。
   `127.0.0.1` バインド + SSH トンネル前提。
 - ネットワーク音声の実通話（Windows ブラウザからの送受話）はまだ検証していない。
+- Windows では制御コマンドは動くが、`hfp` と `calli audio` は使えない。
+  Windows のバイナリは実機で未実行。詳細は `docs/ja/windows.md`。
 - HFP の保留 (`held`) は `active` として表示する。
 - 複数のスマートフォンが接続されている場合、最初の Audio Gateway のみ使う。
 - HFP の状態更新は 500ms 間隔のポーリング。

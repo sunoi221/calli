@@ -15,7 +15,7 @@
 ## 構成
 
 ```
-calli CLI ──JSON/Unix socket──▶ phoned (デーモン) ──▶ CallBackend
+calli CLI ──JSON/Unix socket または TCP──▶ phoned (デーモン) ──▶ CallBackend
                                                       ├─ mock (実装済み)
                                                       ├─ hfp  (Bluetooth・実験的)
                                                       ├─ adb  (Android を adb で操作・制御のみ・実験的)
@@ -36,6 +36,7 @@ calli CLI ──JSON/Unix socket──▶ phoned (デーモン) ──▶ CallBa
 - `docs/hfp-verification.md`: HFP の実機検証手順
 - `docs/network-audio.md`: ネットワーク音声の使い方と設計
 - `docs/backend-adb.md` / `docs/backend-modem.md`: adb / modem バックエンド
+- `docs/windows.md`: Windows の CLI / デーモンと TCP 制御エンドポイント
 - `docs/PROGRESS.md`: 進捗と次の作業
 
 ## ビルド
@@ -43,6 +44,35 @@ calli CLI ──JSON/Unix socket──▶ phoned (デーモン) ──▶ CallBa
 ```sh
 cargo build
 ```
+
+## Windows
+
+制御コマンドは Windows でも使えます。CLI とデーモンは同じ NDJSON プロトコルを
+使い、Windows では制御エンドポイントのデフォルトが Unix ソケットではなく
+`tcp:127.0.0.1:9765` になります。
+
+```powershell
+cargo build --release
+.\target\release\phoned.exe --backend adb
+.\target\release\calli.exe status
+.\target\release\calli.exe dial +819012345678 --yes
+```
+
+- `mock` と `adb`（`adb.exe` が `PATH` にある場合）は Windows 単体で動きます。
+- `modem` は `tcp:HOST:PORT` 経由で使えます。Windows の COM ポートは未対応です。
+- `hfp` と `calli audio` は Linux 専用です（D-Bus、PipeWire、`pw-cat`）。
+  Windows から使う場合は Linux 側で `phoned` を
+  `--socket tcp:127.0.0.1:9765` で起動し、SSH でポート転送します:
+
+  ```powershell
+  ssh -L 9765:127.0.0.1:9765 user@debian-host
+  $env:CALLI_SOCKET = "tcp:127.0.0.1:9765"
+  .\target\release\calli.exe status
+  ```
+
+制御プロトコルにはまだ認証がないため、TCP はループバックか VPN / SSH トンネルに
+限定してください。詳細・セキュリティ・検証状況は
+[`docs/ja/windows.md`](docs/ja/windows.md) を参照してください。
 
 ## クイックスタート (モック)
 
@@ -216,15 +246,18 @@ Bluetooth を使わない方法として、次の 2 つを用意しています�
 端末なしに試せます。詳細は `docs/ja/backend-adb.md` と
 `docs/ja/backend-modem.md`。
 
-## ソケットの場所
+## 制御エンドポイント
 
 優先順位:
 
-1. `--socket <path>` または環境変数 `CALLI_SOCKET`
-2. `$XDG_RUNTIME_DIR/calli/phoned.sock`
-3. `/tmp/calli-<uid>/phoned.sock`
+1. `--socket <endpoint>` または環境変数 `CALLI_SOCKET`
+2. Windows: `tcp:127.0.0.1:9765`
+3. Unix: `$XDG_RUNTIME_DIR/calli/phoned.sock`、なければ
+   `/tmp/calli-<uid>/phoned.sock`
 
-ソケットのディレクトリは `0700`、ソケットは `0600` に設定されます。
+Linux のデフォルトは引き続き Unix ソケットです。`tcp:HOST:PORT` はどの
+プラットフォームでも使えます。Unix ではソケットのディレクトリを `0700`、
+ソケットを `0600` に設定します。
 
 ## 注意
 
@@ -236,6 +269,8 @@ Bluetooth を使わない方法として、次の 2 つを用意しています�
 - `hfp` は Android 実機で発信・切断まで確認済みです。着信・応答はまだ検証していません。
   `--audio` のローカル音声ルーティングも実機検証中です。
   詳細は `docs/ja/PROGRESS.md` と `docs/ja/hfp-verification.md` を参照してください。
+- Windows では `hfp` と `calli audio` は使えません。`adb` / `modem` を使うか、
+  Linux で動く `phoned` に接続してください。詳細は `docs/ja/windows.md`。
 
 ## 連携アダプタ（別プロジェクト）
 
