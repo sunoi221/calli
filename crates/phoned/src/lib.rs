@@ -40,14 +40,14 @@ pub async fn serve(endpoint: Endpoint, backend: Arc<dyn CallBackend>) -> Result<
                 Some(name) => bail!(
                     "another phoned is already running on {endpoint} (backend: {name})\n\
                      hint: stop it, or run this one on its own endpoint, for example\n  \
-                     CALLI_SOCKET=tcp:127.0.0.1:9766 calli serve ...\n\
-                     (then set the same CALLI_SOCKET for the `calli` commands)"
+                     phoned --socket tcp:127.0.0.1:9766 ...\n\
+                     (then pass the same --socket or CALLI_SOCKET to the `calli` commands)"
                 ),
                 None => bail!(
                     "cannot bind {endpoint}: the address is already in use\n\
                      hint: another service is using the port; choose another one, for example\n  \
-                     CALLI_SOCKET=tcp:127.0.0.1:9766 calli serve ...\n\
-                     (then set the same CALLI_SOCKET for the `calli` commands)"
+                     phoned --socket tcp:127.0.0.1:9766 ...\n\
+                     (then pass the same --socket or CALLI_SOCKET to the `calli` commands)"
                 ),
             }
         }
