@@ -71,6 +71,12 @@ Windows: zip を展開して `calli.exe` / `phoned.exe` を実行してくださ
 MSVC ランタイムが必要です（通常はインストール済み）。`hfp` と `calli audio` は
 Linux 専用です。
 
+> 最初のリリース `v0.1.0-alpha` の Windows zip だけ、`dist\` ディレクトリが
+> もう 1 階層余分に入っています。展開後は
+> `dist\calli-0.1.0-alpha-x86_64-pc-windows-msvc\calli.exe` を実行してください。
+> 次のリリースからは `calli-<version>-x86_64-pc-windows-msvc\` が最上位に
+> なります。
+
 ## リリースの公開（メンテナー向け）
 
 1. `Cargo.toml` の `[workspace.package]` にある `version` を更新し、
