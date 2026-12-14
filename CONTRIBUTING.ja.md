@@ -25,7 +25,8 @@ issue と pull request は**日本語・英語のどちらでも**歓迎しま�
    作る）: `git switch -c <type>/<短い説明>`
 2. ブランチは 1 つの目的に絞り、小さくコミットしてください。
 3. ローカルでチェックを通してください: `cargo fmt --check`、
-   `cargo clippy -- -D warnings`、`cargo test --workspace`
+   `cargo clippy -- -D warnings`、`cargo test --workspace`。CI でも PR ごとに
+   Linux と Windows で同じチェックが自動で走ります。
 4. ブランチを push し、`main` 宛てに PR を作ります:
    `gh pr create --fill`（またはWeb UI）
 5. PR本文に次を書いてください:

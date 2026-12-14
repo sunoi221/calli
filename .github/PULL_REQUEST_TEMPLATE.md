@@ -4,9 +4,9 @@
 
 ## Verification
 
-- [ ] `cargo fmt --check`
-- [ ] `cargo clippy -- -D warnings`
-- [ ] `cargo test --workspace`
+<!-- CI runs `cargo fmt --check`, `cargo clippy` and `cargo test` on Linux and
+Windows automatically. Describe only what CI cannot check. -->
+
 - [ ] checked with mocks / fake services (describe below)
 - [ ] checked on real hardware (describe the platform and result below)
 
