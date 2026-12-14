@@ -71,6 +71,11 @@ Windows: extract the zip and run `calli.exe` / `phoned.exe`. The MSVC runtime is
 required (it is normally already installed). `hfp` and `calli audio` are
 Linux-only.
 
+> The Windows zip from the first release, `v0.1.0-alpha`, has an extra `dist\`
+> directory level. Extract it and run
+> `dist\calli-0.1.0-alpha-x86_64-pc-windows-msvc\calli.exe`; later releases use
+> `calli-<version>-x86_64-pc-windows-msvc\` as the top-level directory.
+
 ## Publishing a release (maintainers)
 
 1. Update `version` in `Cargo.toml` (`[workspace.package]`) and run

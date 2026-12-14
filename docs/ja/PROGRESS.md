@@ -167,6 +167,7 @@ MCP と CLI を同じプロジェクトへ統合するかは**未定**です。�
 | 2026-12-13 | Windows 10 (x86_64-pc-windows-msvc), Rust 1.100.1 | mock バックエンド: 既定エンドポイント、`watch`、`dtmf`、`--json`、`CALLI_SOCKET` / `--socket`、ループバック限定、Ctrl-C 再起動 | `status` / `calls` / `devices` / `dial` / `dtmf` / `hangup` / `watch` が動作。`--socket` が `CALLI_SOCKET` より優先。待ち受けは `127.0.0.1:9765` のみ。Ctrl-C で正常終了し同じポートを再使用できる。停止中のデーモンには終了コード 3、`--json` は `{"ok": false, "error": {"code": "connect_failed", ...}}` を返す。 |
 | 2026-12-13 | Windows 10 (x86_64-pc-windows-msvc), Rust 1.100.1 | `calli serve` と非推奨の `phone` エイリアス | `calli.exe serve --backend mock --socket tcp:127.0.0.1:9766` でデーモンが起動し、`calli.exe --socket ... status` と `phone.exe --socket ... status` の両方が `phoned 0.1.0 (protocol 2)` / `backend: mock` を返した |
 | 2026-12-13 | Windows 10 (x86_64-pc-windows-msvc), Rust 1.100.1 | 同じエンドポイントの bind 競合 | 2 つ目の `phoned` は `another phoned is already running on tcp:127.0.0.1:9765 (backend: mock)`、他プログラムがポートを保持している場合は `cannot bind tcp:127.0.0.1:9765: the address is already in use` を返し、両者を区別できる |
+| 2026-12-14 | GitHub Actions (ubuntu-latest, windows-latest) | `v0.1.0-alpha` タグ: `release.yml` | 3 ターゲットすべてをビルド・公開。ダウンロードした `SHA256SUMS` が全アーカイブと一致し、`gh attestation verify` が全アーカイブと `SHA256SUMS` で成功。最初の Windows zip だけ `dist/` ディレクトリが余分に 1 階層入っている（後のリリースで修正） |
 
 
 **実機は Android (Android 10 端末) との HFP 接続と発信・切断まで確認済みです。着信・応答はまだ確認していません。**
