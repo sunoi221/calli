@@ -85,8 +85,9 @@ jobs:
                "target/${TARGET}/release/phoned.exe" \
                "target/${TARGET}/release/phone.exe" \
                "dist/$dist/"
-            7z a -tzip "dist/$dist.zip" "dist/$dist" > /dev/null
-            (cd dist && sha256sum "$dist.zip" > "$dist.zip.sha256")
+            # Run inside dist/ so the archive root is `$dist/`, not `dist/$dist/`.
+            (cd dist && 7z a -tzip "$dist.zip" "$dist" > /dev/null \
+              && sha256sum "$dist.zip" > "$dist.zip.sha256")
           else
             cp "target/${TARGET}/release/calli" \
                "target/${TARGET}/release/phoned" \
