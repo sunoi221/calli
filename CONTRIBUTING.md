@@ -30,7 +30,8 @@ directly; open a pull request instead.**
    `main`): `git switch -c <type>/<short-description>`.
 2. Keep the branch focused on one purpose and commit in small steps.
 3. Run the checks locally: `cargo fmt --check`,
-   `cargo clippy -- -D warnings`, `cargo test --workspace`.
+   `cargo clippy -- -D warnings`, `cargo test --workspace`. CI runs the same
+   checks on Linux and Windows for every pull request.
 4. Push the branch and open a pull request against `main`:
    `gh pr create --fill` (or use the web UI).
 5. In the PR description, include:

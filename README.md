@@ -3,7 +3,7 @@
 **English** | [日本語](README.ja.md)
 
 ![Static Badge](https://img.shields.io/badge/github-repo-blue?logo=github)
-![Static Badge](https://img.shields.io/badge/build-passing-brightgreen)
+[![CI](https://github.com/sunoi221/calli/actions/workflows/ci.yml/badge.svg)](https://github.com/sunoi221/calli/actions/workflows/ci.yml)
 ![Static Badge](https://img.shields.io/badge/license-Apache--2.0-blue)
 
 Control **real phone calls over a mobile number** from a PC: a CLI, a local API,
