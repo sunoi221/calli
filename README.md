@@ -45,7 +45,24 @@ browser ──WebSocket/SSH tunnel──▶ calli audio ──pw-cat──▶ HF
 - `docs/network-audio.md`: network audio usage and design
 - `docs/backend-adb.md` / `docs/backend-modem.md`: adb / modem backends
 - `docs/windows.md`: Windows CLI / daemon and TCP control endpoint
+- `docs/releases.md`: prebuilt binaries, checksums and build provenance
 - `docs/PROGRESS.md`: progress and next steps
+
+## Install (prebuilt binaries)
+
+Alpha binaries are published on
+[GitHub Releases](https://github.com/sunoi221/calli/releases) for Linux
+(x86_64 / aarch64, static musl) and Windows (x86_64, MSVC). Download the archive
+for your platform, verify `SHA256SUMS` and the build provenance, then put
+`calli` and `phoned` on your `PATH`:
+
+```sh
+tar -xzf calli-*-x86_64-unknown-linux-musl.tar.gz
+sudo install -m 755 calli-*-x86_64-unknown-linux-musl/{calli,phoned} /usr/local/bin/
+```
+
+See [`docs/releases.md`](docs/releases.md) for the target list, verification
+steps and the release process.
 
 ## Build
 

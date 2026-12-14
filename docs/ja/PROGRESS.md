@@ -2,7 +2,7 @@
 
 # 進捗メモ
 
-最終更新: 2026-12-13
+最終更新: 2026-12-14
 
 複数エージェントで作業するため、現状と次の作業をここに記録します。
 作業を進めたらこのファイルを更新してください。
@@ -78,6 +78,16 @@ iOS ネイティブのバックエンドは OS の API 制限により実装で�
 - [x] E2E テスト (`crates/phoned/tests/e2e.rs`, モックのみ・実機不要)
 - [x] ドキュメント (`docs/ja/protocol.md`, `docs/ja/hfp-verification.md`, `docs/ja/network-audio.md`)
 - [x] Apache-2.0 ライセンス (`LICENSE`, `Cargo.toml`)
+
+## リリース
+
+- [x] workspace バージョン `0.1.0-alpha`（タグ `v0.1.0-alpha`）
+- [x] タグ push で動くリリースワークフロー (`.github/workflows/release.yml`)
+  - [x] Linux x86_64 / aarch64、静的 musl (`.tar.gz`)
+  - [x] Windows x86_64、MSVC (`.zip`)
+  - [x] `SHA256SUMS` と署名付き SLSA ビルド来歴 (`actions/attest`)
+  - [x] タグと `Cargo.toml` のバージョン一致チェック
+- [x] リリース手順: `docs/ja/releases.md`
 
 ## スコープ
 
