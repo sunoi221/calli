@@ -1,9 +1,7 @@
 //! The local HTTP/WebSocket server used by the browser audio client.
 
 use std::collections::HashMap;
-use std::io::Read;
 use std::net::SocketAddr;
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
@@ -15,6 +13,7 @@ use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use axum::Router;
+use calli_core::Endpoint;
 use tokio::net::TcpListener;
 use tokio::sync::{broadcast, mpsc, watch, Mutex};
 
@@ -27,8 +26,8 @@ use crate::BYTES_PER_FRAME;
 pub struct AudioConfig {
     /// Address to listen on. Keep this on localhost and use an SSH tunnel.
     pub listen: SocketAddr,
-    /// Control socket of the running `phoned`.
-    pub socket: PathBuf,
+    /// Control endpoint of the running `phoned`.
+    pub endpoint: Endpoint,
     /// Override the PipeWire source node name.
     pub capture_node: Option<String>,
     /// Override the PipeWire sink node name.
@@ -113,7 +112,7 @@ pub async fn run(config: AudioConfig) -> Result<()> {
 
     let (active_tx, active_rx) = watch::channel(false);
     tokio::spawn(client::watch_calls(
-        config.socket.clone(),
+        config.endpoint.clone(),
         active_tx,
         Arc::clone(&state),
     ));
@@ -150,9 +149,22 @@ async fn index() -> Html<&'static str> {
 
 /// Generate a 128-bit random token, hex encoded.
 fn random_token() -> std::io::Result<String> {
-    let mut bytes = [0u8; 16];
-    std::fs::File::open("/dev/urandom")?.read_exact(&mut bytes)?;
-    Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
+    #[cfg(unix)]
+    {
+        use std::io::Read as _;
+
+        let mut bytes = [0u8; 16];
+        std::fs::File::open("/dev/urandom")?.read_exact(&mut bytes)?;
+        Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
+    }
+    #[cfg(not(unix))]
+    {
+        Err(std::io::Error::new(
+            std::io::ErrorKind::Unsupported,
+            "generating an audio token requires /dev/urandom; \
+             the audio server is only supported on Linux",
+        ))
+    }
 }
 
 /// Compare two strings without returning early on the first mismatch.
@@ -477,7 +489,10 @@ mod tests {
         assert!(!token_matches("abd", "abc"));
         assert!(!token_matches("ab", "abc"));
         assert!(!token_matches("", "abc"));
+        #[cfg(unix)]
         assert_eq!(random_token().unwrap().len(), 32);
+        #[cfg(not(unix))]
+        assert!(random_token().is_err());
     }
 
     #[tokio::test]

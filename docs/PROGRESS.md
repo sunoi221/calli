@@ -2,7 +2,7 @@
 
 **English** | [日本語](ja/PROGRESS.md)
 
-Last updated: 2026-12-12
+Last updated: 2026-12-13
 
 Several agents work on this project in parallel, so the current state and the
 next tasks are recorded here. Update this file as work progresses.
@@ -24,9 +24,9 @@ A native iOS backend is impossible due to OS API restrictions (HFP only).
 ## What works
 
 - [x] Cargo workspace layout (`core`, `backend-hfp`, `backend-adb`, `backend-modem`, `audio`, `phoned`, `calli-cli`)
-- [x] Control protocol v2 (NDJSON over Unix socket) and type definitions
+- [x] Control protocol v2 (NDJSON over Unix socket / TCP) and type definitions
 - [x] `phoned` daemon
-  - [x] Unix socket listener (directory 0700 / socket 0600)
+  - [x] Unix socket listener (directory 0700 / socket 0600) and TCP listener
   - [x] multiple clients, one task per connection
   - [x] event delivery via `watch` (with `seq`)
   - [x] detection of double starts and stale sockets
@@ -60,6 +60,15 @@ A native iOS backend is impossible due to OS API restrictions (HFP only).
   - [x] `serve --backend mock|hfp|adb|modem` / `status` / `devices` / `calls` / `dial` / `answer` / `hangup` / `watch` / `audio`
   - [x] `--json` output
   - [x] confirmation prompt before dialing (`--yes` required when non-interactive)
+- [x] Windows support for the control plane (`docs/windows.md`)
+  - [x] `calli` / `phoned` type-check and pass clippy for
+    `x86_64-pc-windows-gnu`
+  - [x] `tcp:HOST:PORT` control endpoint on every platform; the Windows
+    default is `tcp:127.0.0.1:9765`
+  - [x] `--socket` / `CALLI_SOCKET` accept a TCP endpoint
+  - [x] the mock and adb backends are verified on Windows; modem-over-TCP
+    shares the Linux code path but has not been run on Windows yet; hfp /
+    `calli audio` remain Linux-only
 - [x] `calli-audio` (network audio MVP)
   - [x] `calli audio` serves HTML + WebSocket on `127.0.0.1:8765`
   - [x] two-way 16 kHz mono s16le / 20 ms PCM
@@ -100,6 +109,12 @@ now the core stays a general-purpose CLI and MCP stays separate.
 - [ ] `backend-adb` reliable hang-up on hardware (ending an answered call from the CLI)
 - [ ] `backend-adb` incoming detection and answering on hardware (needs a second number)
 - [ ] `backend-modem` hardware verification and call audio (USB Audio / PCM)
+- [x] run the Windows binaries (`calli.exe` / `phoned.exe`) on a real Windows
+      machine; `adb` control was verified there (see the verification table)
+- [ ] Windows serial `COM` ports for `backend-modem` (TCP works)
+- [ ] drive a Linux `phoned` from Windows over an SSH tunnel (mock, then hfp)
+- [ ] run `backend-modem` over TCP (`tcp:HOST:PORT`) on Windows itself
+- [ ] authentication for a non-loopback TCP control endpoint
 - [x] HFP audio transport `Activate` (`--audio`)
 - [ ] HFP audio routing on hardware (PC speakers/microphone)
 - [x] network audio MVP (WebSocket + 16 kHz mono PCM + `pw-cat`)
@@ -142,6 +157,13 @@ now the core stays a general-purpose CLI and MCP stays separate.
 | 2026-12-11 | Linux (x86_64) | `calli serve --backend modem` + `scripts/fake-modem.py` (TCP) | `devices` / dial / hang up / incoming → answer / remote hang-up (`NO CARRIER`) → `ended` worked (no hardware) |
 | 2026-12-11 | Debian 13 + Android 10 device (USB on Windows, adb forwarded with `ssh -R 15037:127.0.0.1:5037`) | `calli serve --backend adb` on hardware | `devices` detected the phone. `dumpsys` output matched expectations (added to tests). `dial` placed a call and `ringing` → `active` → `ended` was detected. Hang-up is "probably OK". Fixed a bug where a hand-dialed call was reported as `incoming`. Incoming untested |
 | 2026-12-11 | Linux (x86_64) | `calli dtmf` with mock / fake modem / fake adb / fake PipeWire Telephony | mock, modem (`AT+VTS` 1/2/#) and hfp (`SendTones 5#`) sent tones; adb returned `not_supported`; invalid characters and inactive calls returned errors (no hardware) |
+| 2026-12-12 | Linux (x86_64), Rust 1.100.1 | Windows target `x86_64-pc-windows-gnu`: `cargo check --workspace`, `cargo clippy --workspace --all-targets -- -D warnings` | OK (type-check only, not run on Windows) |
+| 2026-12-12 | Linux (x86_64) | `phoned --socket tcp:127.0.0.1:19765` + `calli` over TCP with the mock backend | `status` / `dial` → `dialing` / `hangup` → `ended` worked; the duplicate-daemon probe reported the running backend (no hardware) |
+| 2026-12-13 | Windows 10 (x86_64-pc-windows-msvc), Rust 1.100.1 + Android device over adb | `phoned.exe` / `calli.exe` on real Windows | build OK after installing the MSVC build tools. `status` / `devices` / `dial` / `hangup` over the default `tcp:127.0.0.1:9765` endpoint worked against a real phone |
+| 2026-12-13 | Windows 10 (x86_64-pc-windows-msvc), Rust 1.100.1 | `cargo test --workspace` on real Windows | found two platform bugs, both fixed: audio token generation assumed `/dev/urandom`, and the `fake_adb` cases tried to execute a POSIX Python script (now ignored on Windows) |
+| 2026-12-13 | Windows 10 (x86_64-pc-windows-msvc), Rust 1.100.1 | mock backend: default endpoint, `watch`, `dtmf`, `--json`, `CALLI_SOCKET` / `--socket`, loopback-only listen, Ctrl-C restart | `status` / `calls` / `devices` / `dial` / `dtmf` / `hangup` / `watch` OK. `--socket` beats `CALLI_SOCKET`. The listener is `127.0.0.1:9765` only. Ctrl-C shuts down cleanly and the port can be reused. A stopped daemon exits with code 3, and `--json` prints `{"ok": false, "error": {"code": "connect_failed", ...}}`. |
+| 2026-12-13 | Windows 10 (x86_64-pc-windows-msvc), Rust 1.100.1 | `calli serve` and the deprecated `phone` alias | `calli.exe serve --backend mock --socket tcp:127.0.0.1:9766` served the daemon on its own port, and both `calli.exe --socket ... status` and `phone.exe --socket ... status` reported `phoned 0.1.0 (protocol 2)` / `backend: mock` |
+| 2026-12-13 | Windows 10 (x86_64-pc-windows-msvc), Rust 1.100.1 | bind conflicts on the same endpoint | a second `phoned` reports `another phoned is already running on tcp:127.0.0.1:9765 (backend: mock)`, and a port held by another program reports `cannot bind tcp:127.0.0.1:9765: the address is already in use`, so the two cases are told apart |
 
 **HFP connection, outgoing calls and hang-up have been verified on a real
 Android 10 device. Incoming calls and answering have not been verified yet.**
@@ -179,6 +201,9 @@ After verifying incoming calls, update the record table in
   binding to `127.0.0.1` plus an SSH tunnel
 - real-call network audio (send/receive from a Windows browser) is still
   unverified
+- on Windows the control commands work, but `hfp` and `calli audio` do not.
+  `adb` control is verified on real Windows; the remaining checks are listed in
+  `docs/windows.md`
 - HFP "held" calls are shown as `active`
 - with several phones connected, only the first Audio Gateway is used
 - HFP state updates poll every 500 ms

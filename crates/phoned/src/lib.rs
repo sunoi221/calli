@@ -1,22 +1,22 @@
 //! `phoned`: the calli hub daemon.
 //!
-//! Listens on a Unix socket, accepts newline-delimited JSON requests, and
-//! broadcasts call events to clients that issued `watch`. Call control is
-//! delegated to a [`calli_core::CallBackend`].
+//! Listens on the control endpoint (a Unix socket, or TCP on Windows), accepts
+//! newline-delimited JSON requests, and broadcasts call events to clients that
+//! issued `watch`. Call control is delegated to a
+//! [`calli_core::CallBackend`].
 
 pub mod backends;
 
-use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
 use calli_core::{
-    BackendError, BackendEvent, CallBackend, Command, ErrorInfo, Event, Request, Response,
-    ServerEvent, StatusInfo, PROTOCOL_VERSION,
+    BackendError, BackendEvent, BoxStream, CallBackend, Command, Endpoint, ErrorInfo, Event,
+    Listener, Request, Response, ServerEvent, StatusInfo, PROTOCOL_VERSION,
 };
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::{broadcast, mpsc};
 use tokio::task::JoinHandle;
 
@@ -27,12 +27,44 @@ const MAX_LINE_BYTES: usize = 64 * 1024;
 
 /// Start the daemon and serve until Ctrl-C.
 ///
-/// Removes the socket file on a clean shutdown.
-pub async fn serve(socket: PathBuf, backend: Arc<dyn CallBackend>) -> Result<()> {
-    prepare_socket(&socket)?;
-    let listener = UnixListener::bind(&socket)
-        .with_context(|| format!("failed to bind {}", socket.display()))?;
-    restrict_socket_permissions(&socket)?;
+/// Removes the Unix socket file on a clean shutdown.
+pub async fn serve(endpoint: Endpoint, backend: Arc<dyn CallBackend>) -> Result<()> {
+    prepare_endpoint(&endpoint)?;
+    let listener = match Listener::bind(&endpoint).await {
+        Ok(listener) => listener,
+        Err(err) if err.kind() == std::io::ErrorKind::AddrInUse => {
+            let backend = calli_core::connect_blocking(&endpoint, Duration::from_millis(500))
+                .ok()
+                .and_then(running_backend);
+            match backend {
+                Some(name) => bail!(
+                    "another phoned is already running on {endpoint} (backend: {name})\n\
+                     hint: stop it, or run this one on its own endpoint, for example\n  \
+                     phoned --socket tcp:127.0.0.1:9766 ...\n\
+                     (then pass the same --socket or CALLI_SOCKET to the `calli` commands)"
+                ),
+                None => bail!(
+                    "cannot bind {endpoint}: the address is already in use\n\
+                     hint: another service is using the port; choose another one, for example\n  \
+                     phoned --socket tcp:127.0.0.1:9766 ...\n\
+                     (then pass the same --socket or CALLI_SOCKET to the `calli` commands)"
+                ),
+            }
+        }
+        Err(err) => {
+            return Err(err).with_context(|| format!("failed to bind {endpoint}"));
+        }
+    };
+    restrict_socket_permissions(&endpoint)?;
+    if let Some(address) = endpoint.tcp_addr() {
+        if !address.ip().is_loopback() {
+            eprintln!(
+                "warning: the control endpoint {} is reachable beyond this machine and \
+                 has no authentication; keep it on 127.0.0.1 and use an SSH tunnel or VPN",
+                endpoint
+            );
+        }
+    }
 
     let (events_tx, _) = broadcast::channel::<ServerEvent>(256);
     spawn_event_pump(Arc::clone(&backend), events_tx.clone());
@@ -40,7 +72,7 @@ pub async fn serve(socket: PathBuf, backend: Arc<dyn CallBackend>) -> Result<()>
     eprintln!(
         "phoned {} listening on {} (backend: {})",
         env!("CARGO_PKG_VERSION"),
-        socket.display(),
+        endpoint,
         backend.name()
     );
 
@@ -55,7 +87,7 @@ pub async fn serve(socket: PathBuf, backend: Arc<dyn CallBackend>) -> Result<()>
             }
             accepted = listener.accept() => {
                 match accepted {
-                    Ok((stream, _)) => {
+                    Ok(stream) => {
                         let backend = Arc::clone(&backend);
                         let events = events_tx.clone();
                         tokio::spawn(async move {
@@ -70,13 +102,20 @@ pub async fn serve(socket: PathBuf, backend: Arc<dyn CallBackend>) -> Result<()>
         }
     }
 
-    let _ = std::fs::remove_file(&socket);
+    if let Some(socket) = endpoint.unix_path() {
+        let _ = std::fs::remove_file(socket);
+    }
     Ok(())
 }
 
-/// Create the socket directory with user-only permissions and remove a stale
-/// socket file left by a crashed daemon.
-fn prepare_socket(socket: &Path) -> Result<()> {
+/// Create the Unix socket directory with user-only permissions and remove a
+/// stale socket file left by a crashed daemon. TCP endpoints need no
+/// preparation.
+fn prepare_endpoint(endpoint: &Endpoint) -> Result<()> {
+    let Some(socket) = endpoint.unix_path() else {
+        return Ok(());
+    };
+
     if let Some(parent) = socket.parent() {
         std::fs::create_dir_all(parent)
             .with_context(|| format!("failed to create {}", parent.display()))?;
@@ -90,7 +129,7 @@ fn prepare_socket(socket: &Path) -> Result<()> {
 
     if socket.exists() {
         // A live daemon means we must not steal the socket.
-        if let Ok(stream) = std::os::unix::net::UnixStream::connect(socket) {
+        if let Ok(stream) = calli_core::connect_blocking(endpoint, Duration::from_millis(500)) {
             let backend = running_backend(stream)
                 .map(|name| format!(" (backend: {name})"))
                 .unwrap_or_default();
@@ -98,7 +137,7 @@ fn prepare_socket(socket: &Path) -> Result<()> {
                 "another phoned is already running on {}{backend}\n\
                  hint: stop it, or run this one on its own socket, for example\n  \
                  CALLI_SOCKET=$XDG_RUNTIME_DIR/calli/other.sock calli serve ...\n\
-                 (then set the same CALLI_SOCKET for the `phone` commands)",
+                 (then set the same CALLI_SOCKET for the `calli` commands)",
                 socket.display()
             );
         }
@@ -109,31 +148,32 @@ fn prepare_socket(socket: &Path) -> Result<()> {
 }
 
 /// Ask a running daemon which backend it uses. Best effort, short timeouts.
-fn running_backend(stream: std::os::unix::net::UnixStream) -> Option<String> {
-    use std::io::{BufRead, Write};
+fn running_backend<S>(mut stream: S) -> Option<String>
+where
+    S: std::io::Read + std::io::Write,
+{
+    use std::io::BufRead;
 
-    let timeout = Some(std::time::Duration::from_millis(500));
-    stream.set_read_timeout(timeout).ok()?;
-    stream.set_write_timeout(timeout).ok()?;
-    let mut writer = stream.try_clone().ok()?;
     let request = Request {
         id: 1,
         command: Command::Status,
     };
-    writeln!(writer, "{}", serde_json::to_string(&request).ok()?).ok()?;
+    writeln!(stream, "{}", serde_json::to_string(&request).ok()?).ok()?;
     let mut line = String::new();
     std::io::BufReader::new(stream).read_line(&mut line).ok()?;
     let response: Response = serde_json::from_str(line.trim()).ok()?;
     response.data?.get("backend")?.as_str().map(str::to_string)
 }
 
-fn restrict_socket_permissions(socket: &Path) -> Result<()> {
+fn restrict_socket_permissions(endpoint: &Endpoint) -> Result<()> {
     #[cfg(unix)]
-    {
+    if let Some(socket) = endpoint.unix_path() {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(socket, std::fs::Permissions::from_mode(0o600))
             .with_context(|| format!("failed to restrict {}", socket.display()))?;
     }
+    #[cfg(not(unix))]
+    let _ = endpoint;
     Ok(())
 }
 
@@ -163,11 +203,11 @@ fn spawn_event_pump(backend: Arc<dyn CallBackend>, events: broadcast::Sender<Ser
 }
 
 async fn handle_client(
-    stream: UnixStream,
+    stream: BoxStream,
     backend: Arc<dyn CallBackend>,
     events: broadcast::Sender<ServerEvent>,
 ) -> Result<()> {
-    let (read_half, write_half) = stream.into_split();
+    let (read_half, write_half) = tokio::io::split(stream);
     let mut lines = BufReader::new(read_half).lines();
     let (out_tx, mut out_rx) = mpsc::channel::<String>(256);
 

@@ -1,10 +1,9 @@
 //! `phoned` binary entry point.
 
 use anyhow::Result;
-use calli_core::default_socket_path;
+use calli_core::{default_endpoint, Endpoint};
 use clap::Parser;
 use phoned::BackendOptions;
-use std::path::PathBuf;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -13,9 +12,9 @@ use std::path::PathBuf;
     about = "calli call hub daemon (real phone calls over a local API)"
 )]
 struct Args {
-    /// Unix socket to listen on.
+    /// Control endpoint to listen on: a Unix socket path, or tcp:HOST:PORT.
     #[arg(long, env = "CALLI_SOCKET")]
-    socket: Option<PathBuf>,
+    socket: Option<String>,
 
     /// Call backend to use: mock, hfp, adb or modem.
     #[arg(long, default_value = "mock")]
@@ -59,6 +58,9 @@ async fn main() -> Result<()> {
         )
     })?;
 
-    let socket = args.socket.unwrap_or_else(default_socket_path);
-    phoned::serve(socket, backend).await
+    let endpoint = match args.socket.as_deref() {
+        Some(value) => Endpoint::parse(value)?,
+        None => default_endpoint()?,
+    };
+    phoned::serve(endpoint, backend).await
 }

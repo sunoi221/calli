@@ -1,4 +1,9 @@
 //! Drive the adb backend against `scripts/fake-adb/adb` (needs python3, no phone).
+//!
+//! The fake `adb` is an extension-less Python script. Windows cannot execute
+//! it (CreateProcess needs a real PE binary or a `.cmd` launcher), so these
+//! cases are marked ignored there. On Windows the backend is exercised against
+//! a real device instead; see `docs/windows.md`.
 
 use std::path::PathBuf;
 
@@ -10,6 +15,10 @@ fn fake_adb() -> PathBuf {
 }
 
 #[tokio::test]
+#[cfg_attr(
+    windows,
+    ignore = "scripts/fake-adb/adb is a Python script; Windows cannot execute it"
+)]
 async fn call_lifecycle_with_fake_adb() {
     if std::process::Command::new("python3")
         .arg("--version")
@@ -61,6 +70,10 @@ async fn call_lifecycle_with_fake_adb() {
 }
 
 #[tokio::test]
+#[cfg_attr(
+    windows,
+    ignore = "scripts/fake-adb/adb is a Python script; Windows cannot execute it"
+)]
 async fn unknown_serial_is_reported() {
     let error = AdbBackend::create(AdbOptions {
         adb: fake_adb(),

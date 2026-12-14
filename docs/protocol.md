@@ -5,7 +5,9 @@
 Specification of the control plane between `phoned` and clients such as the
 `calli` CLI.
 
-- Transport: Unix domain socket
+- Transport: Unix domain socket, or TCP (`tcp:HOST:PORT`)
+  - Unix is the default on Linux; `tcp:127.0.0.1:9765` is the default on
+    Windows. The message format is identical.
 - Framing: newline-delimited JSON (NDJSON). One line = one JSON object
 - Encoding: UTF-8
 - Version: `PROTOCOL_VERSION = 2`
@@ -18,7 +20,9 @@ Specification of the control plane between `phoned` and clients such as the
 - v1 (2026-12-10): initial version.
 
 > A WebSocket control plane, authentication and pairing are not implemented yet
-> (see the roadmap). Only a local Unix socket is provided for now.
+> (see the roadmap). The TCP transport has no authentication or encryption, so
+> keep it on loopback or use an SSH tunnel/VPN. See
+> [`windows.md`](windows.md).
 
 ## Requests
 
@@ -86,6 +90,16 @@ Main error codes:
 | `not_active` | The call is not `active` yet (v2) |
 | `not_supported` | The backend does not support this operation (v2, e.g. adb DTMF) |
 | `internal` | Internal server error |
+
+Errors detected by the CLI itself (before or after talking to the daemon) use
+the same `{"ok": false, "error": { ... }}` envelope, so `--json` always prints
+one JSON object:
+
+| code | Meaning |
+|---|---|
+| `connect_failed` | `phoned` is not reachable (exit code 3) |
+| `invalid_endpoint` | `--socket` / `CALLI_SOCKET` is not a valid endpoint |
+| `client_error` | Other client-side failure (broken reply, missing confirmation) |
 
 ## Data types
 
