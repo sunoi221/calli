@@ -171,7 +171,7 @@ checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
 name = "calli-audio"
-version = "0.1.0"
+version = "0.1.0-alpha"
 dependencies = [
  "anyhow",
  "axum",
@@ -184,7 +184,7 @@ dependencies = [
 
 [[package]]
 name = "calli-backend-adb"
-version = "0.1.0"
+version = "0.1.0-alpha"
 dependencies = [
  "async-trait",
  "calli-core",
@@ -193,7 +193,7 @@ dependencies = [
 
 [[package]]
 name = "calli-backend-hfp"
-version = "0.1.0"
+version = "0.1.0-alpha"
 dependencies = [
  "async-trait",
  "calli-core",
@@ -204,7 +204,7 @@ dependencies = [
 
 [[package]]
 name = "calli-backend-modem"
-version = "0.1.0"
+version = "0.1.0-alpha"
 dependencies = [
  "async-trait",
  "calli-core",
@@ -213,7 +213,7 @@ dependencies = [
 
 [[package]]
 name = "calli-cli"
-version = "0.1.0"
+version = "0.1.0-alpha"
 dependencies = [
  "anyhow",
  "calli-audio",
@@ -226,7 +226,7 @@ dependencies = [
 
 [[package]]
 name = "calli-core"
-version = "0.1.0"
+version = "0.1.0-alpha"
 dependencies = [
  "async-trait",
  "serde",
@@ -634,7 +634,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
 name = "phoned"
-version = "0.1.0"
+version = "0.1.0-alpha"
 dependencies = [
  "anyhow",
  "calli-backend-adb",

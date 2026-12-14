@@ -133,7 +133,7 @@ one JSON object:
 
 ```json
 {
-  "daemon_version": "0.1.0",
+  "daemon_version": "0.1.0-alpha",
   "protocol_version": 2,
   "backend": "mock",
   "call": null
