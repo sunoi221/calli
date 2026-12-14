@@ -37,7 +37,24 @@ calli CLI ──JSON/Unix socket または TCP──▶ phoned (デーモン) �
 - `docs/network-audio.md`: ネットワーク音声の使い方と設計
 - `docs/backend-adb.md` / `docs/backend-modem.md`: adb / modem バックエンド
 - `docs/windows.md`: Windows の CLI / デーモンと TCP 制御エンドポイント
+- `docs/releases.md`: ビルド済みバイナリ、チェックサム、ビルド来歴
 - `docs/PROGRESS.md`: 進捗と次の作業
+
+## インストール（ビルド済みバイナリ）
+
+alpha 版のバイナリを
+[GitHub Releases](https://github.com/sunoi221/calli/releases) で公開しています。
+Linux（x86_64 / aarch64、静的 musl）と Windows（x86_64、MSVC）があります。
+自分の環境のアーカイブをダウンロードし、`SHA256SUMS` とビルド来歴を検証してから
+`calli` と `phoned` を `PATH` に置いてください。
+
+```sh
+tar -xzf calli-*-x86_64-unknown-linux-musl.tar.gz
+sudo install -m 755 calli-*-x86_64-unknown-linux-musl/{calli,phoned} /usr/local/bin/
+```
+
+ターゲット一覧、検証手順、リリース手順は
+[`docs/ja/releases.md`](docs/ja/releases.md) を参照してください。
 
 ## ビルド
 

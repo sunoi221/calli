@@ -1,0 +1,160 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+            cross: true
+          - os: ubuntu-latest
+            target: aarch64-unknown-linux-musl
+            cross: true
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            cross: false
+    steps:
+      - uses: actions/checkout@v4
+
+      # The tag (without the leading `v`) and the workspace version must match,
+      # so a release never ships binaries whose `--version` lies.
+      - name: Check that the tag matches Cargo.toml
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)
+          tag=${GITHUB_REF_NAME#v}
+          if [ "$version" != "$tag" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match the workspace version $version"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "TARGET=${{ matrix.target }}" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+
+      - name: Install cross
+        if: matrix.cross
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cross
+
+      - name: Build (cross)
+        if: matrix.cross
+        run: cross build --locked --release --target ${{ matrix.target }} -p calli-cli -p phoned
+
+      - name: Build (native)
+        if: ${{ !matrix.cross }}
+        run: cargo build --locked --release --target ${{ matrix.target }} -p calli-cli -p phoned
+
+      # Archives contain a top-level directory plus the binaries, README,
+      # license and third-party notices.
+      - name: Package
+        shell: bash
+        run: |
+          set -euo pipefail
+          dist="calli-${VERSION}-${TARGET}"
+          mkdir -p "dist/$dist"
+          cp README.md LICENSE THIRD_PARTY_NOTICES.md "dist/$dist/"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            cp "target/${TARGET}/release/calli.exe" \
+               "target/${TARGET}/release/phoned.exe" \
+               "target/${TARGET}/release/phone.exe" \
+               "dist/$dist/"
+            7z a -tzip "dist/$dist.zip" "dist/$dist" > /dev/null
+            (cd dist && sha256sum "$dist.zip" > "$dist.zip.sha256")
+          else
+            cp "target/${TARGET}/release/calli" \
+               "target/${TARGET}/release/phoned" \
+               "target/${TARGET}/release/phone" \
+               "dist/$dist/"
+            tar -C dist -czf "dist/$dist.tar.gz" "$dist"
+            (cd dist && sha256sum "$dist.tar.gz" > "$dist.tar.gz.sha256")
+          fi
+          ls -l dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/*.sha256
+          if-no-files-found: error
+
+  release:
+    name: publish release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Write SHA256SUMS
+        run: |
+          set -euo pipefail
+          cd dist
+          cat ./*.sha256 | sort -k2 > SHA256SUMS
+          rm ./*.sha256
+          cat SHA256SUMS
+
+      # Signed SLSA build provenance (Sigstore). Verify with:
+      #   gh attestation verify <artifact> --repo sunoi221/calli
+      - name: Attest build provenance
+        uses: actions/attest@v4
+        with:
+          subject-path: dist/*
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          prerelease=()
+          case "$GITHUB_REF_NAME" in
+            *-*) prerelease=(--prerelease) ;;
+          esac
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            # A previous run created the release but failed while uploading.
+            gh release upload "$GITHUB_REF_NAME" dist/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --verify-tag \
+              --title "calli $GITHUB_REF_NAME" \
+              --generate-notes \
+              "${prerelease[@]}"
+          fi

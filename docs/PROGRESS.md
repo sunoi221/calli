@@ -2,7 +2,7 @@
 
 **English** | [日本語](ja/PROGRESS.md)
 
-Last updated: 2026-12-13
+Last updated: 2026-12-14
 
 Several agents work on this project in parallel, so the current state and the
 next tasks are recorded here. Update this file as work progresses.
@@ -82,6 +82,16 @@ A native iOS backend is impossible due to OS API restrictions (HFP only).
 - [x] E2E tests (`crates/phoned/tests/e2e.rs`, mock only, no hardware)
 - [x] documentation (`docs/protocol.md`, `docs/hfp-verification.md`, `docs/network-audio.md`)
 - [x] Apache-2.0 license (`LICENSE`, `Cargo.toml`)
+
+## Releases
+
+- [x] workspace version `0.1.0-alpha` (tag `v0.1.0-alpha`)
+- [x] tag-triggered release workflow (`.github/workflows/release.yml`)
+  - [x] Linux x86_64 / aarch64, static musl (`.tar.gz`)
+  - [x] Windows x86_64, MSVC (`.zip`)
+  - [x] `SHA256SUMS` and signed SLSA build provenance (`actions/attest`)
+  - [x] tag / `Cargo.toml` version check
+- [x] release notes: `docs/releases.md`
 
 ## Scope
 
