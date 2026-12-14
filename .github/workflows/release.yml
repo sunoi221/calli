@@ -145,9 +145,16 @@ jobs:
           case "$GITHUB_REF_NAME" in
             *-*) prerelease=(--prerelease) ;;
           esac
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --repo "$GITHUB_REPOSITORY" \
-            --verify-tag \
-            --title "calli $GITHUB_REF_NAME" \
-            --generate-notes \
-            "${prerelease[@]}"
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            # A previous run created the release but failed while uploading.
+            gh release upload "$GITHUB_REF_NAME" dist/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --verify-tag \
+              --title "calli $GITHUB_REF_NAME" \
+              --generate-notes \
+              "${prerelease[@]}"
+          fi
