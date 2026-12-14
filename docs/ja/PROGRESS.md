@@ -63,8 +63,8 @@ iOS ネイティブのバックエンドは OS の API 制限により実装で�
   - [x] 全プラットフォームで `tcp:HOST:PORT` の制御エンドポイントに対応。
     Windows のデフォルトは `tcp:127.0.0.1:9765`
   - [x] `--socket` / `CALLI_SOCKET` で TCP エンドポイントを指定可能
-  - [x] mock / adb / TCP 経由の modem は Windows で動作。hfp / `calli audio`
-    は Linux 専用のまま
+  - [x] mock と adb は Windows 実機で確認済み。TCP 経由の modem は Linux と
+    同じコード経路だが Windows では未実行。hfp / `calli audio` は Linux 専用のまま
 - [x] `calli-audio` (ネットワーク音声 MVP)
   - [x] `calli audio` が `127.0.0.1:8765` で HTML + WebSocket を配信
   - [x] 16 kHz mono s16le / 20ms フレームの双方向 PCM
@@ -105,6 +105,8 @@ MCP と CLI を同じプロジェクトへ統合するかは**未定**です。�
 - [x] Windows 実機での `calli.exe` / `phoned.exe` の実行確認
       （`adb` の制御を実機で確認。詳細は検証記録の表）
 - [ ] `backend-modem` の Windows シリアル `COM` ポート対応（TCP は可）
+- [ ] Windows から SSH トンネル経由で Linux の `phoned` を操作（mock、次に hfp）
+- [ ] Windows 実機での `backend-modem` の TCP (`tcp:HOST:PORT`) 経由の実行
 - [ ] ループバック以外の TCP 制御エンドポイント向けの認証
 - [x] HFP 音声トランスポートの `Activate` (`--audio`) 実装
 - [ ] HFP 音声の実機ルーティング確認（PC のスピーカー/マイク）

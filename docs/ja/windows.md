@@ -7,9 +7,12 @@ calli の制御コマンドは Windows でも使えます。`phoned` と `calli`
 Unix ドメインソケットの代わりに、デフォルトで `tcp:127.0.0.1:9765` を使います。
 
 > **検証状況**
-> ワークスペースは `x86_64-pc-windows-gnu` ターゲットで型チェックと clippy を
-> 通過し、TCP トランスポートは E2E テストで確認しています。実機の Windows で
-> バイナリを実行した記録はまだありません。動作結果を共有してもらえると助かります。
+> Windows 10 + Rust 1.100.1 で確認済み: ビルド、`cargo test --workspace`、
+> mock バックエンドの一連の操作（`dtmf` / `watch` を含む）、`--json`、
+> `--socket` / `CALLI_SOCKET`、ループバック限定の待ち受け、Ctrl-C 後の再起動、
+> エラー系、`calli serve`、`phone` エイリアス。`adb` は実機の端末で確認済み。
+> 未確認: SSH 経由で Linux の `phoned` を操作する構成、TCP 経由の modem
+> バックエンド、着信と HFP 音声（実機依存）。`PROGRESS.md` の検証記録も参照。
 
 ## Windows で動くもの
 
@@ -18,7 +21,7 @@ Unix ドメインソケットの代わりに、デフォルトで `tcp:127.0.0.1
 | `calli status` / `devices` / `calls` / `dial` / `answer` / `hangup` / `dtmf` / `watch` | 可 |
 | `phoned --backend mock` | 可 |
 | `phoned --backend adb` | 可（`adb.exe` が `PATH` にある場合） |
-| `phoned --backend modem --modem-port tcp:HOST:PORT` | 可 |
+| `phoned --backend modem --modem-port tcp:HOST:PORT` | 可（Linux と同じコード経路。Windows での実行は未確認） |
 | `phoned --backend modem --modem-port COM3` | 未対応（シリアルの `stty` 設定が POSIX 依存） |
 | `phoned --backend hfp` | 不可（Linux の D-Bus + PipeWire/oFono が必要） |
 | `calli audio` | 不可（`pw-cat` と PipeWire を使用。Linux 側で動かす） |

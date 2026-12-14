@@ -66,8 +66,9 @@ A native iOS backend is impossible due to OS API restrictions (HFP only).
   - [x] `tcp:HOST:PORT` control endpoint on every platform; the Windows
     default is `tcp:127.0.0.1:9765`
   - [x] `--socket` / `CALLI_SOCKET` accept a TCP endpoint
-  - [x] mock, adb, and modem-over-TCP work on Windows; hfp / `calli audio`
-    remain Linux-only
+  - [x] the mock and adb backends are verified on Windows; modem-over-TCP
+    shares the Linux code path but has not been run on Windows yet; hfp /
+    `calli audio` remain Linux-only
 - [x] `calli-audio` (network audio MVP)
   - [x] `calli audio` serves HTML + WebSocket on `127.0.0.1:8765`
   - [x] two-way 16 kHz mono s16le / 20 ms PCM
@@ -111,6 +112,8 @@ now the core stays a general-purpose CLI and MCP stays separate.
 - [x] run the Windows binaries (`calli.exe` / `phoned.exe`) on a real Windows
       machine; `adb` control was verified there (see the verification table)
 - [ ] Windows serial `COM` ports for `backend-modem` (TCP works)
+- [ ] drive a Linux `phoned` from Windows over an SSH tunnel (mock, then hfp)
+- [ ] run `backend-modem` over TCP (`tcp:HOST:PORT`) on Windows itself
 - [ ] authentication for a non-loopback TCP control endpoint
 - [x] HFP audio transport `Activate` (`--audio`)
 - [ ] HFP audio routing on hardware (PC speakers/microphone)

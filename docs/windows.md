@@ -8,10 +8,13 @@ Windows the default control endpoint is `tcp:127.0.0.1:9765` instead of a Unix
 domain socket.
 
 > **Verification status**
-> The workspace type-checks and passes clippy for
-> `x86_64-pc-windows-gnu`, and the TCP transport is covered by the end-to-end
-> test. The binaries have not yet been run on a real Windows machine in this
-> repository's verification record. Please report what works on your machine.
+> Verified on Windows 10 with Rust 1.100.1: build, `cargo test --workspace`,
+> the mock backend end to end (including `dtmf` and `watch`), `--json`,
+> `--socket` / `CALLI_SOCKET`, a loopback-only listener, Ctrl-C restart, the
+> error paths, `calli serve`, and the `phone` alias. `adb` control was verified
+> on a real phone. Still unverified: driving a Linux `phoned` over SSH, the
+> modem backend over TCP, and incoming calls / HFP audio (hardware). See the
+> verification table in `PROGRESS.md`.
 
 ## What works on Windows
 
@@ -20,7 +23,7 @@ domain socket.
 | `calli status` / `devices` / `calls` / `dial` / `answer` / `hangup` / `dtmf` / `watch` | yes |
 | `phoned` with `--backend mock` | yes |
 | `phoned` with `--backend adb` | yes, with `adb.exe` in `PATH` |
-| `phoned` with `--backend modem --modem-port tcp:HOST:PORT` | yes |
+| `phoned` with `--backend modem --modem-port tcp:HOST:PORT` | yes (same code path as Linux; not yet exercised on Windows) |
 | `phoned` with `--backend modem --modem-port COM3` | not yet (serial `stty` setup is POSIX only) |
 | `phoned` with `--backend hfp` | no (needs Linux D-Bus + PipeWire/oFono) |
 | `calli audio` | no (uses `pw-cat` and PipeWire; run it on Linux) |
