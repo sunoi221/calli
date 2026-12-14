@@ -8,7 +8,9 @@ Specification of the control plane between `phoned` and clients such as the
 - Transport: Unix domain socket, or TCP (`tcp:HOST:PORT`)
   - Unix is the default on Linux; `tcp:127.0.0.1:9765` is the default on
     Windows. The message format is identical.
-- Framing: newline-delimited JSON (NDJSON). One line = one JSON object
+- Framing: newline-delimited JSON (NDJSON). One line = one JSON object. A
+  non-empty line that is not a JSON object is a protocol error: the daemon
+  replies with `bad_request` and closes the connection.
 - Encoding: UTF-8
 - Version: `PROTOCOL_VERSION = 2`
 
@@ -28,6 +30,11 @@ Specification of the control plane between `phoned` and clients such as the
 
 Each line the client sends executes one command. `id` is an arbitrary integer
 chosen by the client and is echoed back in the response.
+
+The daemon never skips a malformed line. If a non-empty line is not a JSON
+object, it sends a `bad_request` response and closes the connection. This also
+keeps a web page from POSTing to the TCP control port and smuggling a command
+in the HTTP request body after the HTTP request line and headers are rejected.
 
 ```json
 {"id":1,"cmd":"status"}
