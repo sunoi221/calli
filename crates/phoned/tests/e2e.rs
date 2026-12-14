@@ -84,6 +84,55 @@ async fn mock_call_lifecycle_over_tcp() {
     run_mock_call_lifecycle(tcp_endpoint()).await;
 }
 
+#[tokio::test]
+async fn rejects_json_smuggled_in_http_body() {
+    let _guard = test_lock().lock().await;
+    let endpoint = tcp_endpoint();
+    let backend: Arc<dyn CallBackend> = Arc::new(MockBackend::new());
+    let server_endpoint = endpoint.clone();
+    let server = tokio::spawn(async move { phoned::serve(server_endpoint, backend).await });
+
+    wait_for_endpoint(&endpoint).await;
+
+    // A cross-origin browser request can use a "simple" POST (text/plain) and
+    // place a valid command line in the body. It must not be executed.
+    let body = "{\"id\":9,\"cmd\":\"dial\",\"number\":\"+819012345678\"}\n";
+    let http = format!(
+        "POST / HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: text/plain\r\n\
+         Content-Length: {}\r\n\r\n{body}",
+        body.len()
+    );
+    let stream = connect(&endpoint).await.expect("connect");
+    let mut reader = BufReader::new(stream);
+    reader.get_mut().write_all(http.as_bytes()).await.unwrap();
+    reader.get_mut().flush().await.unwrap();
+
+    let mut line = String::new();
+    tokio::time::timeout(Duration::from_secs(2), reader.read_line(&mut line))
+        .await
+        .expect("timed out waiting for the bad_request response")
+        .unwrap();
+    let response: Response = serde_json::from_str(line.trim()).expect("valid response");
+    assert_eq!(response.error.unwrap().code, "bad_request");
+
+    // The daemon closes the connection instead of continuing into the body.
+    let mut rest = String::new();
+    let read = tokio::time::timeout(Duration::from_secs(2), reader.read_line(&mut rest))
+        .await
+        .expect("timed out waiting for the connection to close")
+        .unwrap();
+    assert_eq!(read, 0, "expected EOF after a non-JSON line, got {rest:?}");
+
+    let status = send(&endpoint, 10, Command::Status).await;
+    assert!(status.ok);
+    assert!(
+        status.data.unwrap()["call"].is_null(),
+        "the smuggled dial must not run"
+    );
+
+    server.abort();
+}
+
 async fn run_mock_call_lifecycle(endpoint: Endpoint) {
     let backend: Arc<dyn CallBackend> = Arc::new(MockBackend::new());
     let server_endpoint = endpoint.clone();

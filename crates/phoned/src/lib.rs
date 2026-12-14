@@ -244,7 +244,10 @@ async fn handle_client(
                         "send one JSON object per line, for example {\"id\":1,\"cmd\":\"status\"}",
                     );
                 send_to(&out_tx, &Response::error(0, error)).await?;
-                continue;
+                // Fail closed. Skipping bad lines would let an HTTP request
+                // (whose body a browser can control) smuggle a JSON command
+                // past the HTTP request line and headers.
+                break;
             }
         };
 

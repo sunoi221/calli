@@ -137,6 +137,13 @@ who can reach the TCP port can dial, answer, and hang up. Therefore:
 - prefer loopback plus an SSH tunnel, or a VPN with a firewall;
 - do not expose port 9765 to the internet.
 
+The NDJSON parser fails closed: a non-JSON line gets a `bad_request` response
+and the connection is closed. In particular, a web page cannot make a
+cross-origin POST to the TCP port and have a JSON command in the HTTP body
+executed after the HTTP request line and headers are rejected. This does not
+replace authentication; a process that can speak the protocol directly can
+still control calls.
+
 Pairing, authentication, and an encrypted remote control plane are future work
 (see the roadmap in the README).
 
