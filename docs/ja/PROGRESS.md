@@ -2,7 +2,7 @@
 
 # 進捗メモ
 
-最終更新: 2026-12-14
+最終更新: 2026-12-15
 
 複数エージェントで作業するため、現状と次の作業をここに記録します。
 作業を進めたらこのファイルを更新してください。
@@ -168,6 +168,7 @@ MCP と CLI を同じプロジェクトへ統合するかは**未定**です。�
 | 2026-12-13 | Windows 10 (x86_64-pc-windows-msvc), Rust 1.100.1 | `calli serve` と非推奨の `phone` エイリアス | `calli.exe serve --backend mock --socket tcp:127.0.0.1:9766` でデーモンが起動し、`calli.exe --socket ... status` と `phone.exe --socket ... status` の両方が `phoned 0.1.0 (protocol 2)` / `backend: mock` を返した |
 | 2026-12-13 | Windows 10 (x86_64-pc-windows-msvc), Rust 1.100.1 | 同じエンドポイントの bind 競合 | 2 つ目の `phoned` は `another phoned is already running on tcp:127.0.0.1:9765 (backend: mock)`、他プログラムがポートを保持している場合は `cannot bind tcp:127.0.0.1:9765: the address is already in use` を返し、両者を区別できる |
 | 2026-12-14 | GitHub Actions (ubuntu-latest, windows-latest) | `v0.1.0-alpha` タグ: `release.yml` | 3 ターゲットすべてをビルド・公開。ダウンロードした `SHA256SUMS` が全アーカイブと一致し、`gh attestation verify` が全アーカイブと `SHA256SUMS` で成功。最初の Windows zip だけ `dist/` ディレクトリが余分に 1 階層入っている（後のリリースで修正） |
+| 2026-12-15 | Debian (x86_64) + Android 10 端末（HFP） | 別プロジェクト `calli-mcp` を Claude Code から使用 | `calli_dial` でテスト用番号への実発信が成功。MCP 経由の着信・応答・通話音声は未テスト |
 
 
 **実機は Android (Android 10 端末) との HFP 接続と発信・切断まで確認済みです。着信・応答はまだ確認していません。**
