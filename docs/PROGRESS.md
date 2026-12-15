@@ -2,7 +2,7 @@
 
 **English** | [日本語](ja/PROGRESS.md)
 
-Last updated: 2026-12-14
+Last updated: 2026-12-15
 
 Several agents work on this project in parallel, so the current state and the
 next tasks are recorded here. Update this file as work progresses.
@@ -175,6 +175,7 @@ now the core stays a general-purpose CLI and MCP stays separate.
 | 2026-12-13 | Windows 10 (x86_64-pc-windows-msvc), Rust 1.100.1 | `calli serve` and the deprecated `phone` alias | `calli.exe serve --backend mock --socket tcp:127.0.0.1:9766` served the daemon on its own port, and both `calli.exe --socket ... status` and `phone.exe --socket ... status` reported `phoned 0.1.0 (protocol 2)` / `backend: mock` |
 | 2026-12-13 | Windows 10 (x86_64-pc-windows-msvc), Rust 1.100.1 | bind conflicts on the same endpoint | a second `phoned` reports `another phoned is already running on tcp:127.0.0.1:9765 (backend: mock)`, and a port held by another program reports `cannot bind tcp:127.0.0.1:9765: the address is already in use`, so the two cases are told apart |
 | 2026-12-14 | GitHub Actions (ubuntu-latest, windows-latest) | `v0.1.0-alpha` tag: `release.yml` | all three targets built and published. Downloaded `SHA256SUMS` matched every archive, and `gh attestation verify` succeeded for every archive and `SHA256SUMS`. The first Windows zip has an extra `dist/` directory level (packaging fixed for later releases) |
+| 2026-12-15 | Debian (x86_64) + Android 10 device (HFP) | separate `calli-mcp` project from Claude Code | `calli_dial` placed a real call to a test number. Incoming calls, answering and call audio through MCP are untested |
 
 **HFP connection, outgoing calls and hang-up have been verified on a real
 Android 10 device. Incoming calls and answering have not been verified yet.**
